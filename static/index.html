@@ -15,7 +15,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=19">
+<link rel="stylesheet" href="/static/style.css?v=20">
 </head>
 <body>
 <header class="top no-print">
@@ -27,7 +27,7 @@
 </header>
 
 <nav class="tabs no-print" aria-label="Pages">
-  <a href="#order" data-tab="order" class="tab"><span class="tab-ic">🎤</span><span>Order</span></a>
+  <a href="#order" data-tab="order" class="tab"><span class="tab-ic">🏠</span><span>Home</span></a>
   <a href="#orders" data-tab="orders" class="tab"><span class="tab-ic">📋</span><span>Orders</span></a>
   <a href="#dispatch" data-tab="dispatch" class="tab"><span class="tab-ic">🚚</span><span>Dispatch</span></a>
   <a href="#items" data-tab="items" class="tab"><span class="tab-ic">📦</span><span>Items</span></a>
@@ -45,10 +45,10 @@
     <section class="card panel" aria-labelledby="voiceTitle">
       <h3 id="voiceTitle">Voice or recording</h3>
       <label class="check"><input id="testOrder" type="checkbox"><span>Practice order <small>Pilot ke numbers mein nahi gina jayega</small></span></label>
-      <button id="micOrder" class="mic-big" aria-label="Hold and speak the order">
+      <button id="micOrder" class="mic-big" aria-label="Hold and speak the order, or tap once to lock recording on">
         <span class="mic-icon">🎤</span>
         <span class="mic-label">Order bolo</span>
-        <span class="mic-hint">Hold to speak · or tap once</span>
+        <span class="mic-hint">Dabaye rakho aur bolo · ya ek baar dabao = lock 🔒</span>
       </button>
       <div id="liveText" class="live" aria-live="polite"></div>
       <label class="btn btn-outline full upload-btn">
@@ -295,6 +295,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=19"></script>
+<script src="/static/app.js?v=20"></script>
 </body>
 </html>

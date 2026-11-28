@@ -82,6 +82,9 @@ h2 { margin: 4px 0 10px; font-size: 24px; letter-spacing: -.5px; } h3 { margin: 
 .mic-big .mic-label { font-size: 28px; font-weight: 750; letter-spacing: -.5px; color: #fff; }
 .mic-big .mic-hint { font-size: 12px; color: #d9e5dc; }
 .listening { background: #a23b28 !important; box-shadow: 0 0 0 5px #ffe0d2; animation: pulse 1.2s infinite; }
+.listening.locked { animation: none; box-shadow: 0 0 0 5px #ffd27a; }
+.listening .mic-hint { color: #fff; font-weight: 650; }
+:root[data-theme="dark"] .listening.locked { box-shadow: 0 0 0 4px #8a6a1f; }
 :root[data-theme="dark"] .listening { background: #8a3526 !important; box-shadow: 0 0 0 4px #633023; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(162,59,40,.18); } }
 .mic-mid { width: 100%; min-height: 64px; font-size: 20px; font-weight: 750; border: 0; border-radius: 12px; background: var(--mic); color: #fff;

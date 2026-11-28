@@ -198,7 +198,7 @@ function startCapture({ onInterim, onAutoStop }) {
       ctl.heard = true;
       onInterim && onInterim((ctl.finals.join(' ') + ' ' + interim).trim());
       resetSilence();
-      if (ctl.autoStop && engine === 'browser') { // tap mode: stop after a short pause once something was said
+      if (ctl.autoStop && engine === 'browser') { // auto mode: stop after a short pause once something was said
         clearTimeout(quietTimer);
         quietTimer = setTimeout(() => ctl.finals.length && !ctl.stopping && onAutoStop && onAutoStop(), 1800);
       }
@@ -244,34 +244,67 @@ function startCapture({ onInterim, onAutoStop }) {
   return ctl;
 }
 
-// Hold to speak, or tap once to start and it stops by itself after you finish.
+// Three ways to use a mic button:
+//  * hold: records only while pressed, stops on release. Never stops on its own.
+//  * lock: tap once (or slide up while holding, like WhatsApp). Records hands-free,
+//    through pauses, until the button is tapped again. Never stops on its own
+//    (only a 5 minute safety cap).
+//  * auto: started by the app itself (listen(), e.g. after a question is read
+//    back): stops by itself after a short pause once something was said.
+const LOCK_SLIDE_PX = 60;
+const LOCK_MAX_MS = 5 * 60 * 1000;
 function bindMic(btn, { onInterim, onResult }) {
-  let ctl = null, t0 = 0, mode = null;
+  let ctl = null, t0 = 0, mode = null, y0 = 0, pid = null, capTimer = null;
+  const hint = btn.querySelector('.mic-hint');
+  const hintText = hint ? hint.textContent : '';
+  const setHint = (t) => { if (hint) hint.textContent = t; };
   const begin = (m) => {
     stopSpeaking(); // pressing the mic stops the app talking
     ctl = startCapture({ onInterim, onAutoStop: finish });
-    mode = m; ctl.autoStop = m === 'toggle';
+    setMode(m);
     btn.classList.add('listening');
   };
+  function setMode(m) {
+    mode = m; ctl.autoStop = m === 'auto';
+    btn.classList.toggle('locked', m === 'lock');
+    clearTimeout(capTimer);
+    if (m === 'lock') {
+      setHint('🔒 Lock on: boliye, ruk ruk kar bhi. Khatam ho toh dobara dabayein.');
+      capTimer = setTimeout(finish, LOCK_MAX_MS);
+    } else if (m === 'hold') setHint('Bolte rahiye… chhodte hi band. Upar khiskao = lock 🔒');
+    else setHint('Sun raha hoon… dabane se band.');
+  }
   async function finish() {
     if (!ctl) return;
-    const c = ctl; ctl = null; mode = null;
-    btn.classList.remove('listening');
+    const c = ctl; ctl = null; mode = null; pid = null;
+    clearTimeout(capTimer);
+    btn.classList.remove('listening', 'locked');
+    setHint(hintText);
     onResult(await c.stop());
   }
   btn.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return; // right/middle mouse button: ignore
     e.preventDefault();
-    if (ctl && mode === 'toggle') return finish();
-    t0 = Date.now(); begin('hold');
+    if (ctl) { if (mode !== 'hold') finish(); return; } // second tap ends lock / auto
+    pid = e.pointerId; t0 = Date.now(); y0 = e.clientY;
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {} // release still arrives if the finger/mouse drifts off
+    begin('hold');
   });
-  const up = () => {
-    if (!ctl || mode !== 'hold') return;
-    if (Date.now() - t0 < 400) { mode = 'toggle'; ctl.autoStop = true; } else finish();
+  btn.addEventListener('pointermove', (e) => {
+    if (ctl && mode === 'hold' && e.pointerId === pid && y0 - e.clientY > LOCK_SLIDE_PX) setMode('lock');
+  });
+  const up = (e) => {
+    if (!ctl || mode !== 'hold' || (pid !== null && e.pointerId !== pid)) return;
+    if (Date.now() - t0 < 400) setMode('lock'); // a quick tap locks recording on
+    else finish();
   };
   btn.addEventListener('pointerup', up);
-  btn.addEventListener('pointercancel', up);
+  // pointercancel / lost capture: the system took the pointer away (call, scroll,
+  // window switch). Keep recording as locked rather than cutting the order short.
+  const lost = (e) => { if (ctl && mode === 'hold' && e.pointerId === pid) setMode('lock'); };
+  btn.addEventListener('pointercancel', lost);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
-  return { listen: () => { if (!ctl) begin('toggle'); }, busy: () => !!ctl };
+  return { listen: () => { if (!ctl) begin('auto'); }, busy: () => !!ctl, stop: finish };
 }
 
 // ------------------------------------------------------------------ screens
@@ -540,6 +573,7 @@ let flushing = false;
 async function flushQueue() {
   if (flushing || !navigator.onLine) return;
   flushing = true;
+  let saved = 0;
   try {
     for (const item of readQueue().filter((x) => !x.error)) {
       try {
@@ -547,6 +581,7 @@ async function flushQueue() {
         const draft = { ...item.draft, stats: item.draft.stats ? { ...item.draft.stats, offline_seconds: (Date.now() - item.at) / 1000 } : item.draft.stats };
         const o = await api('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft }) }, 1);
         writeQueue(readQueue().filter((x) => x.draft.draft_id !== item.draft.draft_id));
+        saved++;
         toast(`Ruka hua order #${o.id} save ho gaya`);
       } catch (e) {
         if (e.network) break; // still offline: try later
@@ -556,7 +591,7 @@ async function flushQueue() {
       }
     }
   } finally { flushing = false; }
-  if (location.hash === '#orders' || location.hash === '#dispatch') loadOrders();
+  if (saved && (location.hash === '#orders' || location.hash === '#dispatch')) loadOrders(); // only if the list changed
 }
 
 // "Galat nikla": the saved order turned out wrong. Counted in the pilot numbers.

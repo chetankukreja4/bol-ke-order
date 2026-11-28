@@ -1,6 +1,6 @@
 # Handoff: Bol-ke-Order
 
-Last updated: 28 Nov 2026, evening (branch `claude/project-thread-lnqsy9`: PRs #15 to #17 merged, learning committed on top and not pushed yet). Live link added on branch `claude/project-thread-vaept2`. Read this first if you are picking up the project.
+Last updated: 28 Nov 2026, evening (branch `claude/project-thread-lnqsy9`: PRs #15 to #17 merged, learning committed on top and not pushed yet). Live link added on branch `claude/project-thread-vaept2`. Mic hold / lock fix, Home tab and the double order-list load fix on branch `claude/project-thread-nidvfd`. Read this first if you are picking up the project.
 
 > **Rule for every AI agent or person working here (Claude, Codex, anyone):** after any change you commit,
 > update this file in the same commit: section 3 (status), 5 (code map), 7 (checked / not checked),
@@ -75,8 +75,8 @@ Main rules:
 - Nothing is saved until confirm; the server checks again before saving (names come from the lists, unit known, date real and near, quantity up to 9999) and saves one draft only once.
 - The parchi never prints what the app heard; that text is shown on screen only.
 
-Pages (tabs `#order`, `#orders`, `#dispatch`, `#items`, `#pilot`):
-- **Order**: hold-to-speak mic, upload recording, paste call transcript, type, sample phrases, "Practice order" tick; then Heard text → Check the order → Parchi. Yellow lines have **Kisi item se jodo** (link + learn the heard words), **Naya item banao**; every line has **Hatao**. After saving: print, CSV, WhatsApp, Edit, Cancel, Galat nikla (with Undo).
+Pages (tabs `#order` (shown as **Home**), `#orders`, `#dispatch`, `#items`, `#pilot`):
+- **Home** (the order page): mic with three modes (hold = records only while pressed, stops on release; a quick tap or sliding up while holding = **lock**, records through pauses until tapped again, 5 minute cap; the app's own auto-listen after a question stops after a short pause), upload recording, paste call transcript, type, sample phrases, "Practice order" tick; then Heard text → Check the order → Parchi. Yellow lines have **Kisi item se jodo** (link + learn the heard words), **Naya item banao**; every line has **Hatao**. After saving: print, CSV, WhatsApp, Edit, Cancel, Galat nikla (with Undo).
 - **Orders**: All / Aaj jaana / Pending / Dispatched; tap one to see its parchi; "Aaj ki Busy CSV" and a review sheet.
 - **Dispatch**: "Dispatch bolo" mic plus a "Waiting to go" list whose mode buttons ask "Pakka?" first. The talk keeps context between turns, so "truck se" and "हां पक्का" continue it. Orders can be named by party or number ("order 6", "order 3, 4 aur 5 ek hi truck"); joined numbers ("345") are split only when exactly one split fits. Cancelled orders say "cancel ho chuka hai".
 - **Items**: items and parties; Busy / Excel import with preview; blank Excel templates; add, edit, remove, search. A spoken name used by another item is refused.
@@ -134,6 +134,7 @@ Checked:
 - **Owner's real calls**: rate talk / "uski" / agar-nahi toh (fixed), and a pump/motor shop call where talk became lines (fixed; verified on the restarted server).
 - **A real wholesaler's Busy item lists** (231 pipe fittings, 90 pumps; title rows, Sale Price column ignored) imported with nothing skipped, and **two real call recordings** (5.5 and 3 minutes) through Sarvam upload: no party, day, fare or size guessed; sized lines like "elbow sawa inchi tees" became 30 x Astral Elbow 1 1/4". Checked on a scratch DB. In the browser (27 Nov, after #10): the pipe list order "10 piece astral elbow 1 inch, 5 astral tee 3/4 inch, 8 astral socket" gave Elbow 1" and Tee 3/4" sure, a size question for the socket, "aadha inch wala" picked Socket 1/2", parchi printed the sizes. The voice's mp3 was sent back through Sarvam: it now says "pauna inch", "aadha inch", "do by ek inch", "dedh h p", "sava ek inch", "chhah kilo" (before: "teen slash chaar", "do x ek", no inch).
 
+- **Mic modes** (28 Nov, Playwright Chromium with a fake mic, scratch DB): hold 3 s and drag off the button = still recording until release; tap = locked, still recording after 12 s of silence (past the 8 s prompt), second tap stops; slide up 90 px = locked after release. Opening `#orders` directly now calls `/api/orders` once (was twice). Not yet checked in Edge on the owner's PC or on a phone.
 - **Render free deploy** (28 Nov, desktop browser): `/healthz` gives `{"ok":true}`, the main screen loads, `/api/config` answers 401 "PIN chahiye" until the PIN is entered (`BKO_PIN` is on). The PIN is asked with a browser prompt on the first API call.
 
 Not checked yet:
@@ -194,6 +195,7 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
+| mic lock (branch `claude/project-thread-nidvfd`) | Owner's Edge test: "Order bolo" stopped mid-order. Cause: a press under 400 ms became tap mode, which stopped after 1.6 s of quiet, so a pause cut the order. Now `bindMic` has hold (stops only on release; pointer capture so drifting off the button does not stop it; a system pointercancel switches to lock instead of cutting), lock (tap or slide up 60 px; records until tapped again; 5 min cap; amber ring and hint text) and auto (only the app's own `listen()` after a question). Home tab renamed from "Order" (hash still `#order`). Opening Orders/Dispatch directly loaded the list twice (`flushQueue` and `route` both called `loadOrders`); `flushQueue` now reloads only if it saved a queued order. `?v=20` |
 | Live link (branch `claude/project-thread-vaept2`) | Render free deploy at https://bol-ke-order.onrender.com for test runs; docs only |
 | Live link (branch `claude/project-thread-vaept2`) | Deployed on Render free at https://bol-ke-order.onrender.com for test runs; docs only, no code change |
 | learning (branch `claude/project-thread-lnqsy9`, committed, not pushed) | Learning from confirmed orders: a yellow line that staff link to an item (by Jodo or by answering) teaches the heard words when the order is confirmed; new `learned` table, `GET /api/learned`, `DELETE /api/learned/{id}` (also removes the spoken name), Items tab card "Seekhe hue naam" with ✕; `app/learn.py` (`alias_candidates`) for the local-speech plan. Also: HANDOFF brought up to date with all of 28 Nov (PRs #14-#17, Docker + Sarvam on the owner's PC, Render free deploy, Vosk tried and not added). 360 tests (`tests/test_learning.py`) |

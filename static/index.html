@@ -15,7 +15,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=20">
+<link rel="stylesheet" href="/static/style.css?v=21">
 </head>
 <body>
 <header class="top no-print">
@@ -38,13 +38,11 @@
 <!-- ============================== ORDER (new order) -->
 <section id="screen-order" class="screen" data-tab="order">
   <div class="page-h">
-    <div><h2>New order</h2><p class="page-lead">Order bolo, recording daalo, ya call ka transcript paste karo.</p></div>
+    <div><h2>Naya order</h2><p class="page-lead">Order bolo, recording daalo, ya call ka transcript paste karo.</p></div>
   </div>
-  <p class="note">⚠ Recording a customer's call needs their consent. Ask them first.</p>
   <div class="grid-2">
     <section class="card panel" aria-labelledby="voiceTitle">
-      <h3 id="voiceTitle">Voice or recording</h3>
-      <label class="check"><input id="testOrder" type="checkbox"><span>Practice order <small>Pilot ke numbers mein nahi gina jayega</small></span></label>
+      <h3 id="voiceTitle">Bolo ya recording daalo</h3>
       <button id="micOrder" class="mic-big" aria-label="Hold and speak the order, or tap once to lock recording on">
         <span class="mic-icon">🎤</span>
         <span class="mic-label">Order bolo</span>
@@ -53,33 +51,35 @@
       <div id="liveText" class="live" aria-live="polite"></div>
       <label class="btn btn-outline full upload-btn">
         <input id="fileInput" type="file" accept=".m4a,.ogg,.oga,.opus,.mp3,.wav,.webm,.aac,audio/*" hidden>
-        ↑ &nbsp;Upload call recording or voice note
+        ↑ &nbsp;Call recording ya voice note daalo
       </label>
-      <p class="fine center">Call recording or WhatsApp voice note · m4a, ogg, mp3</p>
+      <p class="fine center">Call recording ya WhatsApp voice note · m4a, ogg, mp3</p>
+      <p class="note">⚠ Customer ki call record karne se pehle unse poochh lein.</p>
+      <label class="check"><input id="testOrder" type="checkbox"><span>Practice order <small>Pilot ke numbers mein nahi gina jayega</small></span></label>
     </section>
 
     <section class="card panel" aria-labelledby="textTitle">
-      <h3 id="textTitle">Paste a transcript</h3>
+      <h3 id="textTitle">Call ka transcript</h3>
       <div id="pasteCard" class="inline-card">
-        <p class="sub">Copy the call's text from the phone's own call transcript (Samsung: call recording → Transcript → Copy) or any AI app. Speaker names and times are removed for you.</p>
+        <p class="sub">Phone ke call transcript se text copy karo (Samsung: call recording → Transcript → Copy) ya kisi AI app se. Speaker ke naam aur time app khud hata deta hai.</p>
         <label class="fieldlabel" for="pasted">Call transcript</label>
         <textarea id="pasted" rows="7" placeholder="Speaker 1  00:03&#10;Haan ji, 10 carton Lux bhejna&#10;Speaker 2  00:07&#10;10 carton Lux, theek hai. Kab chahiye?&#10;Speaker 1  00:10&#10;Kal tak"></textarea>
         <div class="actions">
-          <button id="pasteClip" class="btn btn-outline hidden" type="button">📋 Paste from clipboard</button>
+          <button id="pasteClip" class="btn btn-outline hidden" type="button">📋 Clipboard se paste</button>
           <button id="pasteGo" class="btn" type="button">Samjho →</button>
         </div>
       </div>
       <div id="typedCard" class="inline-card hidden">
-        <label class="fieldlabel" for="typed">Type the order</label>
+        <label class="fieldlabel" for="typed">Order likho</label>
         <textarea id="typed" rows="4" placeholder="ABC wale ko 10 carton sabun, 5 carton tel, kal bhej dena"></textarea>
         <div class="actions"><button id="typedGo" class="btn">Samjho →</button></div>
       </div>
       <div class="switch-row">
-        <button class="btn btn-outline full" id="pasteOpen" type="button">📋 &nbsp;Paste a call transcript instead</button>
-        <button class="btn btn-outline full" id="typedOpen" type="button">⌨ &nbsp;Type the order instead</button>
+        <button class="btn btn-outline full" id="pasteOpen" type="button">📋 &nbsp;Call transcript paste karo</button>
+        <button class="btn btn-outline full" id="typedOpen" type="button">⌨ &nbsp;Order type karo</button>
       </div>
       <details class="samples-box">
-        <summary>Try sample phrases <span class="count" id="samplesCount"></span></summary>
+        <summary>Sample order aazmao <span class="count" id="samplesCount"></span></summary>
         <div id="samples" class="chips"></div>
       </details>
     </section>
@@ -89,7 +89,7 @@
 <!-- order flow: heard text -->
 <section id="screen-transcript" class="screen" data-tab="order">
   <div class="page-h">
-    <div><h2>Heard text</h2><p class="page-lead">Check what the app heard. Fix a word if needed, then Samjho.</p></div>
+    <div><h2>Suna hua text</h2><p class="page-lead">Dekho app ne kya suna. Koi shabd galat ho to theek karo, phir Samjho.</p></div>
     <span class="step">Step 1 of 3</span>
   </div>
   <section class="card">
@@ -97,7 +97,7 @@
     <textarea id="trText" rows="5"></textarea>
     <audio id="trAudio" controls class="hidden"></audio>
     <div class="actions">
-      <button id="trRetry" class="btn btn-outline hidden">↻ Send recording again</button>
+      <button id="trRetry" class="btn btn-outline hidden">↻ Recording dobara bhejo</button>
       <button id="trAgain" class="btn btn-outline">🎤 Dobara bolo</button>
       <button id="trGo" class="btn">Samjho →</button>
     </div>
@@ -107,27 +107,28 @@
 <!-- order flow: check and confirm -->
 <section id="screen-confirm" class="screen" data-tab="order">
   <div class="page-h">
-    <div><h2>Check the order</h2><p class="page-lead">Compare what was heard with the party, items, quantities and delivery date.</p></div>
+    <div><h2>Order check karo</h2><p class="page-lead">Suna hua aur samjha hua milao: party, items, maatra aur delivery.</p></div>
     <span class="step">Step 2 of 3</span>
   </div>
   <section class="card">
-    <div class="card-h"><h3>Order</h3><span class="pill pending">Not saved</span></div>
+    <div class="card-h"><h3>Order</h3><span class="pill pending">Save nahi hua</span></div>
     <div class="compare">
-      <div class="col"><div class="col-h">Heard</div><div id="cfHeard" class="heard"></div></div>
-      <div class="col"><div class="col-h">Understood</div><div id="cfParty" class="party"></div><div id="cfDate" class="date"></div></div>
+      <div class="col"><div class="col-h">Suna</div><div id="cfHeard" class="heard"></div></div>
+      <div class="col"><div class="col-h">Samjha</div><div id="cfParty" class="party"></div><div id="cfDate" class="date"></div></div>
     </div>
-    <div id="cfLines" class="lines"></div>
-    <div id="cfQuestion" class="question hidden"></div>
+    <div id="cfQuestion" class="question hidden" aria-live="polite"></div>
     <div id="cfSay" class="say"></div>
     <button id="micAnswer" class="mic-mid">🎤 <span>Jawab bolo</span></button>
     <div id="answerLive" class="live" aria-live="polite"></div>
-    <details class="samples-box">
-      <summary>Type answer</summary>
+    <details class="samples-box ans-type">
+      <summary>Jawab likho</summary>
       <div class="row"><input id="ansTyped" placeholder="lux / nahi, aath carton / haan pakka"><button id="ansGo" class="btn">OK</button></div>
     </details>
+    <div id="cfLines" class="lines"></div>
     <div class="actions sticky">
-      <button id="cfBack" class="btn btn-outline">← Back</button>
-      <button id="cfConfirm" class="btn btn-confirm" disabled>✔ Haan, pakka (Confirm)</button>
+      <p id="cfWhy" class="why hidden"></p>
+      <button id="cfBack" class="btn btn-outline">← Peeche</button>
+      <button id="cfConfirm" class="btn btn-confirm" disabled>✔ Haan, pakka</button>
     </div>
   </section>
 </section>
@@ -135,7 +136,7 @@
 <!-- order flow: saved / parchi -->
 <section id="screen-done" class="screen" data-tab="order">
   <div class="page-h no-print">
-    <div><h2 id="dnTitle" class="saved">✔ Order saved</h2><p class="page-lead">Print the parchi or download the CSV for billing.</p></div>
+    <div><h2 id="dnTitle" class="saved">✔ Order save ho gaya</h2><p class="page-lead">Parchi print karo ya billing ki CSV lo.</p></div>
     <span class="step">Step 3 of 3</span>
   </div>
   <div class="grid-2">
@@ -143,19 +144,24 @@
       <div id="parchi" class="parchi"></div>
     </section>
     <section class="card no-print">
-      <h3>Next</h3>
+      <h3>Aage</h3>
       <div class="stack">
-        <button id="dnWa" class="btn btn-outline full">💬 WhatsApp par bhejo</button>
-        <button id="dnPrint" class="btn btn-outline full">🖨 Print parchi</button>
-        <a id="dnCsv" class="btn btn-outline full" href="#">⬇ CSV for billing</a>
-        <button id="dnNew" class="btn full">+ New order</button>
+        <button id="dnNew" class="btn full">+ Naya order</button>
         <div class="split">
-          <button id="dnEdit" class="btn btn-outline">✎ Edit order</button>
-          <button id="dnCancel" class="btn btn-danger">✗ Cancel order</button>
+          <button id="dnWa" class="btn btn-outline">💬 WhatsApp</button>
+          <button id="dnPrint" class="btn btn-outline">🖨 Print</button>
         </div>
+        <a id="dnCsv" class="btn btn-outline full" href="#">⬇ Billing ki CSV</a>
       </div>
       <p id="dnHeard" class="heard-note"></p>
-      <div id="dnWrong" class="wrong"></div>
+      <details class="samples-box more">
+        <summary>Aur</summary>
+        <div class="split" id="dnFix">
+          <button id="dnEdit" class="btn btn-outline">✎ Badlo</button>
+          <button id="dnCancel" class="btn btn-danger">✗ Cancel karo</button>
+        </div>
+        <div id="dnWrong" class="wrong"></div>
+      </details>
     </section>
   </div>
 </section>
@@ -163,7 +169,7 @@
 <!-- ============================== ORDERS -->
 <section id="screen-orders" class="screen" data-tab="orders">
   <div class="page-h">
-    <div><h2>Orders</h2><p class="page-lead">Open a saved order to see or print its parchi.</p></div>
+    <div><h2>Orders</h2><p class="page-lead">Parchi dekhne ya print karne ke liye order kholo.</p></div>
     <div class="head-actions">
       <a class="btn" href="/api/orders.csv?day=today">⬇ Aaj ki Busy CSV</a>
       <a class="btn btn-outline" href="/api/orders.csv">⬇ Review sheet</a>
@@ -183,11 +189,11 @@
 <!-- ============================== DISPATCH -->
 <section id="screen-dispatch" class="screen" data-tab="dispatch">
   <div class="page-h">
-    <div><h2>Dispatch</h2><p class="page-lead">Say which order went and how. Every dispatch is read back before saving.</p></div>
+    <div><h2>Dispatch</h2><p class="page-lead">Kaunsa order gaya aur kaise, bolo. Save se pehle app padh kar sunata hai.</p></div>
   </div>
   <div class="grid-2">
     <section class="card panel">
-      <h3>Dispatch by voice</h3>
+      <h3>Bol kar dispatch</h3>
       <button id="micDispatch" class="mic-big mic-dispatch">
         <span class="mic-icon">🎤</span>
         <span class="mic-label">Dispatch bolo</span>
@@ -196,7 +202,7 @@
       <div id="dispatchBox" class="dispatch hidden" aria-live="polite"></div>
     </section>
     <section class="card panel">
-      <h3>Waiting to go <span class="count" id="pendingCount"></span></h3>
+      <h3>Jaana baaki <span class="count" id="pendingCount"></span></h3>
       <div id="pending" class="list"></div>
     </section>
   </div>
@@ -205,12 +211,12 @@
 <!-- ============================== ITEMS -->
 <section id="screen-items" class="screen" data-tab="items">
   <div class="page-h">
-    <div><h2>Items <span class="count" id="itemsCount"></span></h2><p class="page-lead">The app only matches what people say to items on this list.</p></div>
-    <button id="itemAdd" class="btn">+ Add item</button>
+    <div><h2>Items <span class="count" id="itemsCount"></span></h2><p class="page-lead">App sirf is list ke items se milata hai.</p></div>
+    <button id="itemAdd" class="btn">+ Item jodo</button>
   </div>
   <section class="card">
     <div class="card-h">
-      <p class="sub">Add the names customers really use ("sarson ka tel", "parle") as spoken names.</p>
+      <p class="sub">Customer jo naam sach mein bolte hain ("sarson ka tel", "parle") unhe spoken name mein daalo.</p>
       <div class="imports">
         <label class="btn btn-outline btn-sm"><input id="impItems" type="file" accept=".csv,.xlsx" hidden>⬆ Busy / Excel se items laayein</label>
         <label class="btn btn-outline btn-sm"><input id="impParties" type="file" accept=".csv,.xlsx" hidden>⬆ Busy / Excel se parties laayein</label>
@@ -218,15 +224,15 @@
     </div>
     <p class="fine">Busy nahi hai? Khaali Excel bharein: <a href="/api/items/template.xlsx">⬇ Items template</a> · <a href="/api/parties/template.xlsx">⬇ Parties template</a>. Bhar kar upar ke button se laayein.</p>
     <div id="impBox" class="clarify hidden" aria-live="polite"></div>
-    <label class="fieldlabel" for="itemSearch">Search items</label>
-    <input id="itemSearch" type="search" placeholder="Search by name, code or spoken name" autocomplete="off">
+    <label class="fieldlabel" for="itemSearch">Item dhoondho</label>
+    <input id="itemSearch" type="search" placeholder="Naam, code ya spoken name" autocomplete="off">
     <div id="itemsList" class="list"></div>
   </section>
   <section class="card">
     <div class="card-h"><h3>Parties <span class="count" id="partiesCount"></span></h3></div>
     <p class="sub">Badalne ke liye Busy (Sundry Debtors) ya Excel template se nayi list laayein.</p>
-    <label class="fieldlabel" for="partySearch">Search parties</label>
-    <input id="partySearch" type="search" placeholder="Search party" autocomplete="off">
+    <label class="fieldlabel" for="partySearch">Party dhoondho</label>
+    <input id="partySearch" type="search" placeholder="Party ka naam" autocomplete="off">
     <div id="partiesList" class="list"></div>
   </section>
   <section class="card">
@@ -295,6 +301,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=20"></script>
+<script src="/static/app.js?v=21"></script>
 </body>
 </html>

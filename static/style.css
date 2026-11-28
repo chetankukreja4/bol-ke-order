@@ -3,7 +3,7 @@
    Every class name the app uses is kept, so app.js works unchanged. */
 :root {
   color-scheme: light;
-  --ink: #183c36; --green: #176450; --green-dark: #183c36; --lime: #dcf2a0; --muted: #697671;
+  --ink: #183c36; --green: #176450; --green-dark: #183c36; --lime: #dcf2a0; --muted: #5f6c67;
   --bg: #faf9f5; --card: #ffffff; --line: #dde2d9; --warn: #fff3cc; --warn-ink: #6b4e10;
   --red: #a33126; --field-line: #cdd6cc; --chip: #f1f5e8; --info: #edf4df;
   --q-bg: #fff3cc; --q-line: #ead48d; --badge: #f1f5e8; --badge-ok: #dcf2a0; --soft: #f0f5e9;
@@ -399,3 +399,34 @@ h2.saved { margin: 0 0 6px; font-size: clamp(30px, 4.5vw, 44px); color: var(--in
 .teach-list { max-height: 50vh; overflow-y: auto; margin-top: 8px; }
 .teach-list .row-card { padding: 10px 4px; }
 .teach .hatao { margin-left: auto; color: var(--red); border-color: transparent; background: transparent; }
+
+/* =================================================================== polish (UI review, 28 Nov)
+   Question first on the check screen, a reason on the greyed-out Confirm, toasts clear of
+   the sticky bar, 44px tap targets, a quieter phone header, one main next step after saving. */
+.btn-xs { min-height: 44px; }
+.samples-box summary, .card summary { min-height: 44px; padding: 11px 0; }
+.question { margin: 4px 0 0; scroll-margin: 90px 0 150px; }
+.btn-sm { min-height: 44px; }
+.brand { min-height: 44px; }
+.line.asked { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.sticky .why { flex: 1 1 100%; margin: 0 0 2px; font-size: 13px; font-weight: 650; color: var(--warn-ink); }
+.ans-type { margin-top: 8px; }
+#screen-confirm .lines { margin-top: 18px; }
+body:has(#screen-confirm.active) .toast { bottom: calc(140px + env(safe-area-inset-bottom)); }
+#screen-order .note { margin: 14px 0 0; }
+#screen-order .check { margin: 14px 0 0; }
+.more { margin-top: 16px; }
+.more .split { margin-top: 10px; }
+.more .wrong { margin: 10px 0 0; }
+@media (max-width: 720px) {
+  .tab { min-height: 44px; }
+  .page-h h2 { font-size: 28px; }
+  .page-lead { font-size: 14px; }
+  /* status pills only when something needs attention (or the engine can be switched) */
+  .pills .pill:not(.off):not(.queue):not([role="button"]) { display: none; }
+  .pills:not(:has(.pill.off, .pill.queue, [role="button"])) { display: none; }
+  .mic-big { padding: 24px 15px; }
+  .theme-btn { width: 44px; min-height: 44px; }
+  #screen-confirm .page-lead { display: none; }
+  #screen-confirm .page-h { margin: 16px 0 12px; }
+}

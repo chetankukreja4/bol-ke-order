@@ -46,6 +46,10 @@ function toast(msg, ms = 3000) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), ms);
 }
 
+// One way to write a date everywhere: "30 Nov" on screen, "30 Nov 2026" on the parchi.
+const shortDate = (d) => d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+const longDate = (d) => d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
 // ---------------------------------------------------------------------- TTS
 let voices = [];
 if ('speechSynthesis' in window) {
@@ -407,17 +411,17 @@ async function parseTranscript() {
 }
 
 // ---------------------------------------------------------------- confirm
-function lineHtml(ln) {
+function lineHtml(ln, asked) {
   const qty = ln.qty !== null && ln.qty !== undefined ? ln.qty : (ln.qty_alts.length ? ln.qty_alts.join(' / ') : '?');
   const name = ln.item ? ln.item.name : (ln.group ? `${ln.group}?` : (ln.item_text || '?'));
   const flag = ln.uncertain ? '<div class="flag">⚠ Pakka nahi hoon.</div>' : '';
   // a line whose item is not settled: staff can link it (and teach the words) or make a new item
   const teachBtns = `<div class="teach">${ln.match !== 'ok' ? `<button class="btn btn-outline btn-xs" data-jodo="${esc(ln.id)}">🔗 Kisi item se jodo</button><button class="btn btn-outline btn-xs" data-naya="${esc(ln.id)}">＋ Naya item banao</button>` : ''}<button class="btn btn-outline btn-xs hatao" data-hatao="${esc(ln.id)}" title="Ye line order mein nahi hai">✕ Hatao</button></div>`;
   const note = ln.note ? `<div class="flag cond">❓ Shart: "${esc(ln.note)}" — party se poochh kar tay karein</div>` : '';
-  return `<div class="line ${ln.uncertain ? 'unsure' : ''}">
+  return `<div class="line ${ln.uncertain ? 'unsure' : ''} ${asked ? 'asked' : ''}">
     <div class="qty">${esc(qty)}<small>${esc(ln.unit || '')}</small></div>
     <div class="name">${esc(name)}${ln.item ? ` <small>(${esc(ln.item.code)})</small>` : ''}</div>
-    <div class="heard-as">heard: "${esc(ln.heard)}"</div>${note}${flag}${teachBtns}</div>`;
+    <div class="heard-as">suna: "${esc(ln.heard)}"</div>${note}${flag}${teachBtns}</div>`;
 }
 
 let answerMic;
@@ -425,11 +429,11 @@ function renderConfirm(speakIt) {
   const d = state.draft;
   show('confirm');
   const tag = document.querySelector('#screen-confirm .pill.pending');
-  if (tag) tag.textContent = d.edit_of != null ? `Order #${d.edit_of} badal rahe hain` : 'Not saved';
+  if (tag) tag.textContent = d.edit_of != null ? `Order #${d.edit_of} badal rahe hain` : 'Save nahi hua';
   $('cfHeard').textContent = d.heard;
   $('cfParty').innerHTML = d.party.status === 'ok' ? esc(d.party.party.name) : '<span class="miss">Party ?</span>';
-  $('cfDate').innerHTML = d.delivery ? `Delivery: ${esc(d.delivery.label)} (${esc(d.delivery.date)})` : '<span class="miss">Delivery ?</span>';
-  $('cfLines').innerHTML = d.lines.map(lineHtml).join('');
+  $('cfDate').innerHTML = d.delivery ? `Delivery: ${d.delivery.label && d.delivery.label !== d.delivery.date ? `${esc(d.delivery.label)}, ` : ''}${esc(shortDate(d.delivery.date))}` : '<span class="miss">Delivery ?</span>';
+  $('cfLines').innerHTML = d.lines.map((ln) => lineHtml(ln, d.question?.line_id === ln.id)).join('');
   $('cfLines').querySelectorAll('[data-jodo]').forEach((b) => b.onclick = () => openTeach(b.dataset.jodo));
   $('cfLines').querySelectorAll('[data-naya]').forEach((b) => b.onclick = () => newItemForLine(b.dataset.naya));
   $('cfLines').querySelectorAll('[data-hatao]').forEach((b) => b.onclick = async () => {
@@ -445,9 +449,14 @@ function renderConfirm(speakIt) {
       .map((o) => `<button class="btn btn-outline" data-opt="${esc(o.name)}">${esc(o.name)}</button>`).join('');
     qb.innerHTML = `${esc(q.text)}${opts ? `<div class="opts">${opts}</div>` : ''}`;
     qb.querySelectorAll('[data-opt]').forEach((b) => b.onclick = () => sendAnswer(b.dataset.opt));
+    // on a small phone the question can start under the sticky Confirm bar: bring it into view
+    requestAnimationFrame(() => qb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   } else qb.classList.add('hidden');
   $('cfSay').textContent = `🔊 ${d.say}`;
   $('cfConfirm').disabled = !d.ready;
+  // say why Confirm is greyed out, right where the person looks for it
+  const why = !d.lines.length ? 'Order mein koi item nahi hai' : (q ? 'Pehle upar ke sawaal ka jawab do' : '');
+  $('cfWhy').textContent = why; $('cfWhy').classList.toggle('hidden', !why);
   if (speakIt) speak(d.say).then(() => { if (micAvailable() && $('screen-confirm').classList.contains('active')) answerMic.listen(); });
 }
 
@@ -494,14 +503,13 @@ async function saveOrder() {
 function renderDone(viewOnly) {
   const o = state.order;
   show('done');
-  $('dnTitle').textContent = viewOnly ? `Parchi #${o.id}` : '✔ Order saved';
-  $('dnNew').textContent = viewOnly ? '← Back to orders' : '+ New order';
+  $('dnTitle').textContent = viewOnly ? `Parchi #${o.id}` : '✔ Order save ho gaya';
+  $('dnNew').textContent = viewOnly ? '← Orders par wapas' : '+ Naya order';
   $('dnNew').onclick = viewOnly ? () => show('orders') : () => { state.draft = null; state.blob = null; state.startedAt = null; show('order'); };
   const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}</td></tr>`).join('');
-  const fmtDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   $('parchi').innerHTML = `<h2>PARCHI #${o.id}</h2>
-    <div class="meta"><span><b>${esc(o.party)}</b></span><span>Delivery: <b>${esc(fmtDate(o.delivery_date))}</b></span></div>
+    <div class="meta"><span><b>${esc(o.party)}</b></span><span>Delivery: <b>${esc(longDate(o.delivery_date))}</b></span></div>
     <div class="meta"><small>Order taken ${esc(created)}</small>${o.dispatch_mode ? `<small>Sent by ${esc(o.dispatch_mode)}</small>` : ''}</div>
     <table><tr><th>#</th><th>Item</th><th>Qty</th></tr>${rows}</table>`;
   // What the app heard is for staff to check on screen only; it is not printed.
@@ -510,6 +518,8 @@ function renderDone(viewOnly) {
   const open = o.status === 'confirmed';
   $('dnEdit').classList.toggle('hidden', !open);
   $('dnCancel').classList.toggle('hidden', !open);
+  $('dnFix').classList.toggle('hidden', !open);
+  document.querySelector('#screen-done details.more').open = !!o.wrong_reason;
   $('dnTitle').textContent = o.status === 'cancelled' ? `Parchi #${o.id} · cancelled` : $('dnTitle').textContent;
   $('dnWa').onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(parchiText(o))}`, '_blank', 'noopener');
   $('dnEdit').onclick = () => editOrder(o.id);
@@ -520,7 +530,7 @@ function renderDone(viewOnly) {
 // Parchi as plain text for WhatsApp (the shop picks the contact in WhatsApp).
 function parchiText(o) {
   const lines = o.lines.map((l, i) => `${i + 1}. ${l.name} — ${l.qty} ${l.unit}`).join('\n');
-  return `*Parchi #${o.id}*\n${o.party}\nDelivery: ${o.delivery_date}\n\n${lines}\n\n— Bol-ke-Order`;
+  return `*Parchi #${o.id}*\n${o.party}\nDelivery: ${longDate(o.delivery_date)}\n\n${lines}\n\n— Bol-ke-Order`;
 }
 
 // Edit: the saved order comes back to "Check the order"; voice or taps change it; Confirm saves under the same number.
@@ -751,15 +761,15 @@ async function loadOrders() {
 
 function renderOrders() {
   const box = $('orders');
-  if (!state.orders) { box.innerHTML = empty('Could not load orders (offline?).'); return; }
+  if (!state.orders) { box.innerHTML = empty('Orders load nahi hue (network?). Page dobara kholo.'); return; }
   const f = state.filter || 'all';
   const today = state.cfg?.today || new Date().toISOString().slice(0, 10);
   const rows = f === 'today' // waiting to go and due today (or already late), earliest first
     ? state.orders.filter((o) => o.status === 'confirmed' && o.delivery_date <= today).sort((a, b) => a.delivery_date.localeCompare(b.delivery_date) || a.id - b.id)
     : state.orders.filter((o) => f === 'all' || o.status === f);
   box.innerHTML = rows.length ? rows.map((o) => `<button class="row-card" data-id="${o.id}">
-      <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(o.delivery_date)}</small></div>
-      ${badge(o)}</button>`).join('') : empty(f === 'all' ? 'No orders yet. Speak one on the Order tab.' : 'Nothing here.');
+      <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(shortDate(o.delivery_date))}</small></div>
+      ${badge(o)}</button>`).join('') : empty(f === 'all' ? 'Abhi koi order nahi. Home par order bolo.' : 'Is list mein koi order nahi.');
   box.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => {
     state.order = state.orders.find((o) => String(o.id) === b.dataset.id);
     renderDone(true);
@@ -771,9 +781,9 @@ function renderPending() {
   const rows = (state.orders || []).filter((o) => o.status === 'confirmed');
   $('pendingCount').textContent = rows.length || '';
   box.innerHTML = rows.length ? rows.map((o) => `<div class="row-card static">
-      <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(o.delivery_date)}</small>
+      <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(shortDate(o.delivery_date))}</small>
       <div class="opts small">${MODES.map((m) => `<button class="btn btn-outline btn-xs" data-id="${o.id}" data-mode="${m}">${m}</button>`).join('')}</div></div></div>`).join('')
-    : empty(state.orders ? 'All orders have gone out. 🎉' : 'Could not load orders (offline?).');
+    : empty(!state.orders ? 'Orders load nahi hue (network?). Page dobara kholo.' : (state.orders.some((o) => o.status === 'dispatched') ? 'Saare orders chale gaye.' : 'Abhi koi order nahi. Home par order bolo.'));
   box.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => {
     // one tap only proposes; "Haan, pakka" sends (a mis-tap must not mark an order as gone)
     const order = state.orders.find((o) => String(o.id) === b.dataset.id);

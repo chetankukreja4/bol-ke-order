@@ -1,6 +1,6 @@
 # Handoff: Bol-ke-Order
 
-Last updated: 28 Nov 2026, evening (branch `claude/project-thread-lnqsy9`: PRs #15 to #17 merged, learning committed on top and not pushed yet). Read this first if you are picking up the project.
+Last updated: 28 Nov 2026, evening (branch `claude/project-thread-lnqsy9`: PRs #15 to #17 merged, learning committed on top and not pushed yet). Live link added on branch `claude/project-thread-vaept2`. Read this first if you are picking up the project.
 
 > **Rule for every AI agent or person working here (Claude, Codex, anyone):** after any change you commit,
 > update this file in the same commit: section 3 (status), 5 (code map), 7 (checked / not checked),
@@ -22,7 +22,7 @@ What it does: staff speak the order in Hinglish, upload the customer's call reco
 | Code | https://github.com/chetankukreja4/bol-ke-order (public, branch `main`) |
 | CI | GitHub Actions `tests` workflow: pytest, then `docker compose up --build` with no keys and a check of the main screen |
 | Local copy | `E:\scaler\bol-ke-order`; also `F:\claude code\scalar` on the owner's PC, where Docker now runs the app with the Sarvam key (http://localhost:8000) |
-| Live URL | **In progress on Render (free plan).** The owner signs in at https://render.com/deploy?repo=https://github.com/chetankukreja4/bol-ke-order and sets `SARVAM_API_KEY` and `BKO_PIN` there (never in the repo). `render.yaml`: plan free, no disk, health check `/healthz`. The free plan sleeps after about 15 minutes idle (first open takes a while) and has no disk, so orders and imported lists reset on every restart or redeploy: fine for the demo link, not for the shop pilot. |
+| Live URL | **https://bol-ke-order.onrender.com** (Render free plan, deployed 28 Nov, auto-deploys from `main`, test runs only). Set up from https://render.com/deploy?repo=https://github.com/chetankukreja4/bol-ke-order; the owner set `SARVAM_API_KEY` and `BKO_PIN` there (never in the repo). `render.yaml`: plan free, no disk, health check `/healthz`. The free plan sleeps after about 15 minutes idle (first open takes a while) and has no disk, so orders and imported lists reset on every restart or redeploy: fine for the demo link, not for the shop pilot. |
 | Code graph | `graphify-out/` (built with graphify 0.9.122 on 28 Nov): `graph.html` to explore, `GRAPH_REPORT.md` for hubs and clusters. Rebuild with `/graphify . --update`; the cache is git-ignored. A copy is in the project files (`graphify/`) |
 | Round 1 research | `E:\scaler\Bharat_Ka_Hisaab_Research` |
 
@@ -35,7 +35,7 @@ The Round 2 brief (Scaler × Wispr Flow message): "build a working prototype for
 | 1. Public GitHub code with `docker-compose.yml`, starts with no secret keys, 300+ lines of own code | Done. About 5,100 lines of app code (3,400 Python + 1,700 web) + 1,750 lines of tests. Starts with no keys; a missing key shows "key not set". CI checks this on every push. |
 | 2. YouTube video walkthrough, 3 minutes or less | **To do.** Plan in section 9. Record it from the real shop test. |
 | 3. Idea deck (we plan a PDF: problem, users and how many, what it depends on, launch plan), key points as text | **To do.** Notes in section 10. Use the Pilot tab numbers. |
-| 4. Live link (optional bonus) | **In progress** (Render free, section 2). Also needed for the phone mic (HTTPS). See `DEPLOY.md`. |
+| 4. Live link (optional bonus) | **Up** for test runs: https://bol-ke-order.onrender.com (Render free, section 2). Also needed for the phone mic (HTTPS). See `DEPLOY.md`. |
 
 Plan agreed on 27 Nov: feature freeze; only fix what the real shop test shows. Day 1 deploy + import the shop's lists + practice run; day 2 real orders in the shop (record the video, download the Pilot CSV); day 3 fixes, deck, video; submit on the 30th well before 11:59 pm.
 
@@ -134,8 +134,10 @@ Checked:
 - **Owner's real calls**: rate talk / "uski" / agar-nahi toh (fixed), and a pump/motor shop call where talk became lines (fixed; verified on the restarted server).
 - **A real wholesaler's Busy item lists** (231 pipe fittings, 90 pumps; title rows, Sale Price column ignored) imported with nothing skipped, and **two real call recordings** (5.5 and 3 minutes) through Sarvam upload: no party, day, fare or size guessed; sized lines like "elbow sawa inchi tees" became 30 x Astral Elbow 1 1/4". Checked on a scratch DB. In the browser (27 Nov, after #10): the pipe list order "10 piece astral elbow 1 inch, 5 astral tee 3/4 inch, 8 astral socket" gave Elbow 1" and Tee 3/4" sure, a size question for the socket, "aadha inch wala" picked Socket 1/2", parchi printed the sizes. The voice's mp3 was sent back through Sarvam: it now says "pauna inch", "aadha inch", "do by ek inch", "dedh h p", "sava ek inch", "chhah kilo" (before: "teen slash chaar", "do x ek", no inch).
 
+- **Render free deploy** (28 Nov, desktop browser): `/healthz` gives `{"ok":true}`, the main screen loads, `/api/config` answers 401 "PIN chahiye" until the PIN is entered (`BKO_PIN` is on). The PIN is asked with a browser prompt on the first API call.
+
 Not checked yet:
-- **Deploy and the phone microphone over HTTPS** (Render free deploy in progress).
+- **The phone microphone over HTTPS on the live link**, and Sarvam / the Hindi voice on Render (needs the PIN; 512 MB memory not measured).
 - **The shop's party list from Busy** (items checked; parties tested with Busy-style files we made). Look at the preview before saying yes.
 - **A real Samsung call transcript** copied from a phone.
 - **WhatsApp link on a real phone.**
@@ -192,6 +194,8 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
+| Live link (branch `claude/project-thread-vaept2`) | Render free deploy at https://bol-ke-order.onrender.com for test runs; docs only |
+| Live link (branch `claude/project-thread-vaept2`) | Deployed on Render free at https://bol-ke-order.onrender.com for test runs; docs only, no code change |
 | learning (branch `claude/project-thread-lnqsy9`, committed, not pushed) | Learning from confirmed orders: a yellow line that staff link to an item (by Jodo or by answering) teaches the heard words when the order is confirmed; new `learned` table, `GET /api/learned`, `DELETE /api/learned/{id}` (also removes the spoken name), Items tab card "Seekhe hue naam" with ✕; `app/learn.py` (`alias_candidates`) for the local-speech plan. Also: HANDOFF brought up to date with all of 28 Nov (PRs #14-#17, Docker + Sarvam on the owner's PC, Render free deploy, Vosk tried and not added). 360 tests (`tests/test_learning.py`) |
 | noisy calls (#17, merged) | From the owner's noisy 2-person test call (2m48s, Sarvam translit; `tests/fixtures/noisy_call_ansari.txt`): it gave 500 bag Atta from "paanch sau ka rate", Lux 6 instead of 12, and 8 junk lines (pack size "ek peti ke andar baarah", echoes "12 can", "do peti", totals "6 total" / "12 gaye", price 490, "4 ya 5 din"). Now: 10 Amul Ghee, 12 Lux, 4 bag Atta, 30 Tata Salt, parso, party asked. Rules in `parser.extract_rules` (call mode): `_not_an_order_number` (price, delivery time, pack size, "das kilo wale", unit-less 100+), number said twice once, `_echo_of`, `_update_named`, totals via `_last_said`, "kar dijiye" changes, `_VARIANT_WORDS` notes, `_dropped_item`, `_fills_unnamed`; a call is also "long" with 6+ turns. 18 made-up calls in `tests/test_noisy_calls.py`: 6 used while writing, 12 written after as unseen checks (7 right on first run; the 5 misses fixed with general rules). 349 tests |
 | Hinglish (#16, merged) | From the 28 Nov Hinglish check (80 real-style orders: 62 right before, 80 after; 22 more held-out ones all right). Saved wrong before: "day after tomorrow" was kal; "Lux nahi Dettol" kept Lux; "teen chaar carton" was 4. Answers: "Lux de do" picked the second brand with 2 carton ("do" is the verb; plain numbers pick an option only as a short answer, and a quantity in an answer needs a unit or digits: `parser.stated_quantities`); "second one" set 1 carton; "Surf 8 kar do", "Lux 12 karo", "sorry, 12 carton Lux" now change that line instead of adding one; "Surf hata do" / "nahi chahiye" remove it; "Lux ki jagah Dettol" / "Dettol instead of Lux" swap it (`dialog._edit_by_name`). In the order: "sorry 12", "nahi nahi 12", "no wait, 12" change the line before; "kal, nahi nahi 12" keeps kal; "dus bara", "paanch-chhe" are ranges (ask); "twenty paanch" = 25; "half dozen"; "5th ko" is a date; Punjabi "te" (and) and "panj". Hindi script: English words as STT writes them (ट्वेंटी, टुमारो, ट्रेडर्स, स्टोर्स, ऑयल, टी...) and the short "a" inside words (कोलगेट, सरसों). 330 tests (`tests/test_hinglish.py`) |

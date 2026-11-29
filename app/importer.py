@@ -127,6 +127,8 @@ def _spoken(a):
 
 def _aliases(name, extra):
     out, seen = [], set()
+    split = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)  # "VectusTank Cool" is said "vectus tank cool"
+    extra = ([split] if split != name else []) + list(extra)
     for n, a in enumerate([name] + [x for e in extra for x in re.split(r"[|,]", e)]):
         a = _key(a)
         if a and a not in seen and len(a) <= 60 and (n == 0 or _spoken(a)):

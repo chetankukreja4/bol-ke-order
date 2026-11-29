@@ -13,7 +13,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 from .catalog import DISPATCH_MODES, UNITS
-from .matcher import find_party, is_item_word, match_item
+from .matcher import find_party, is_brand, is_item_word, match_item
 from .textnorm import WEAK_NUMBER_WORDS, WORD_TO_NUM, is_size, norm, parse_number_at
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -220,6 +220,8 @@ def _is_qty_start(toks, i):
             and i + 2 < len(toks) and toks[i + 2] in _UNIT_WORDS  # "teen chaar carton": 3 or 4
         if nxt in ("kar", "karo", "kardo", "kardijiye"):  # "toor dal teen kar do"
             rng = True
+        if (i == 0 or toks[i - 1] in ("aur", "or", "and", "fir", "phir")) and is_brand(nxt):
+            rng = True  # "teen vectus tank", "aur do prakash elbow": a number before a brand
         if nxt not in _UNIT_WORDS and not rng:  # "bhej do", "ek minute" are not quantities
             return None, 0
     return v, used

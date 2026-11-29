@@ -11,7 +11,7 @@ from rapidfuzz import fuzz
 
 from .catalog import (AMBIGUOUS_PARTY_WORDS, CATALOG, GENERIC_PARTY_WORDS, GROUP_LABEL, GROUP_WORDS,
                       ITEMS_BY_CODE, PARTIES, PARTIES_BY_CODE, on_items_change, on_parties_change)
-from .textnorm import is_size, norm
+from .textnorm import is_size, norm, parse_number_at
 
 STRONG = 88
 WEAK = 55
@@ -20,6 +20,8 @@ MAX_CHOICES = 8  # a "which brand?" question never lists more than this
 
 _ITEM_INDEX = []
 _ITEM_WORDS = set()  # every word in an item name or spoken name
+_BRANDS = set()  # first words shared by 3+ items ("prakash", "vectus")
+_NO_BRAND = {}  # (name without its brand, code) -> the brand dropped
 
 
 @on_items_change
@@ -33,12 +35,17 @@ def rebuild_item_index():
     for it in CATALOG:
         w = (norm(it["name"]).split() or [""])[0]
         firsts[w] = firsts.get(w, 0) + 1
-    if not any(n >= 3 and w.isalpha() for w, n in firsts.items()):
+    _BRANDS.clear()
+    _BRANDS.update(w for w, n in firsts.items() if n >= 3 and w.isalpha())
+    _NO_BRAND.clear()
+    if not _BRANDS:
         return  # a list without brands (the samples): names stay whole
     # Every item gets it, not only the big brand: "elbow 1 inch" with Astral and Prince
     # Elbow 1" on the list is a tie, and the app asks which.
-    _ITEM_INDEX.extend((" ".join(a.split()[1:]), code) for a, code in list(_ITEM_INDEX)
-                       if len(a.split()) >= 3 and a.split()[0].isalpha())
+    dropped = [((" ".join(a.split()[1:]), code), a.split()[0]) for a, code in list(_ITEM_INDEX)
+               if len(a.split()) >= 3 and a.split()[0].isalpha()]
+    _ITEM_INDEX.extend(e for e, _ in dropped)
+    _NO_BRAND.update(dropped)
     _ITEM_WORDS.clear()
     _ITEM_WORDS.update(w for a, _ in _ITEM_INDEX for w in a.split())
 
@@ -72,8 +79,37 @@ def _ngrams(tokens, max_n=3):
 _INCH_RE = re.compile(r"(\d)inch\b")
 
 
+SUBSET = 90  # every word said is in the name, in order ("ganga tank" in "Ganga Tank Health T/L")
+SUBSET_EXTRA = 2  # ...less a little for each name word not said, so the plain name comes first
+
+
+def _subset(said, alias_words):
+    if len(said) < 2 or len(alias_words) <= len(said):
+        return 0
+    k, gaps, first = 0, 0, None
+    for w in said:
+        start = k
+        while k < len(alias_words) and not _same_word(w, alias_words[k]):
+            k += 1
+        if k == len(alias_words):
+            return 0
+        if first is not None:
+            gaps += k - start  # "prakash pipe" is closer to "Prakash Pipe Asper" than "Prakash Socket Pvc Pipe"
+        first = k if first is None else first
+        k += 1
+    extra = [w for w in alias_words if len(w) > 1]  # "t l" from "T/L" is not a word staff say
+    return SUBSET - SUBSET_EXTRA * (max(0, len(extra) - len(said)) + gaps)
+
+
+def _same_word(w, a):
+    return w == a or (len(w) >= 4 and fuzz.ratio(w, a) >= 85)
+
+
+MISSING_WORD = 10  # a word said that the name does not have ("bend" said, "Door Tee" offered)
+
+
 def _score(phrase_tokens, alias):
-    best = 0
+    best = _subset(phrase_tokens, alias.split())
     for g in _ngrams(phrase_tokens, 5):  # long names: "crompton sumercible 1hp oil"
         # avoid tiny fragments matching long aliases ("ka" ~ "kachi ghani")
         if len(g) < 3 and g != alias:
@@ -93,7 +129,7 @@ SIZE_EXTRA = 5  # a size in the name that was not said ("10stage"): only breaks 
 
 def _size_core(t):
     """'2x1inch' and '2x1' are the same size (a cross size is often said without 'inch')."""
-    return re.sub(r"inch$", "", t)
+    return re.sub(r"(inch|mm)$", "", t) if "x" in t else re.sub(r"inch$", "", t)  # "110 by 63" = 110x63mm
 
 
 def _size_kind(t):
@@ -108,8 +144,11 @@ def _ranked(phrase, index):
     tokens = norm(phrase).split()
     sizes = _sizes(tokens)
     words = [t for t in tokens if not is_size(t)]
+    brands = _BRANDS.intersection(tokens)
     best = {}
     for alias, code in index:
+        if brands and (alias, code) in _NO_BRAND:
+            continue  # the brand was said ("vectus tank"): only whole names count
         if not sizes:
             s = _score(tokens, alias)
         else:
@@ -118,6 +157,8 @@ def _ranked(phrase, index):
             a_sizes = _sizes(a_tokens)
             a_words = " ".join(t for t in a_tokens if not is_size(t))
             s = _score(words, a_words) if words and a_words else (100 if not words and not a_words else 0)
+            aw = a_words.split()
+            s -= MISSING_WORD * sum(1 for w in words if len(w) >= 3 and w.isalpha() and not any(_same_word(w, a) for a in aw))
             for z in sizes - a_sizes:
                 s -= SIZE_MISS + (SIZE_CLASH if any(_size_kind(a) == _size_kind(z) for a in a_sizes) else 0)
             s -= SIZE_EXTRA * len(a_sizes - sizes)
@@ -166,7 +207,8 @@ def match_item(phrase: str):
         if in_group:
             return {"status": "choose", "item": None, "options": [item_option(c) for c in in_group], "group": group}
         group = None  # nothing in that group: fall back to the closest names
-    opts = [item_option(c, s) for c, s in ranked[:3]]
+    near = [c for c, s in ranked[3:MAX_CHOICES] if s >= top - 2]  # "vectus tank 500 litre": five models tie
+    opts = [item_option(c, s) for c, s in ranked[:3 + len(near)]]
     if top >= WEAK:
         return {"status": "unsure", "item": None, "options": opts, "group": None}
     return {"status": "unknown", "item": None, "options": opts, "group": None}
@@ -251,16 +293,33 @@ def choose_from(text: str, options, kind="item"):
             if idx < len(options) and short[0] in {norm(w) for w in words}:
                 return options[idx]
     said = _sizes(toks)
+    if kind == "item" and not said:  # "6 kilo wala" to "Pn-4 ya Pn-6?": the class
+        for k in range(len(toks) - 1):
+            v, used = parse_number_at(toks, k)
+            if isinstance(v, int) and 1 <= v <= 20 and k + used < len(toks) and toks[k + used] in ("kg", "kilo", "kgs"):
+                said = {f"{v}kg"}
     if kind == "item" and said:  # "1 inch wala" to "Astral Elbow 1\" ya Astral Elbow 2\"?"
         fits = [o for o in options if said <= _sizes(norm(o["name"]).split())]
         if len(fits) == 1:
             return fits[0]
+    if kind == "item":  # "sticker wala", "free wala": a word only one option has
+        names = [set(norm(o["name"]).split()) for o in options]
+        for w in short:
+            if len(w) >= 3 and w.isalpha():
+                hits = [o for o, ws in zip(options, names) if w in ws]
+                if len(hits) == 1 and len(options) > 1:
+                    return hits[0]
     index = _ITEM_INDEX if kind == "item" else _PARTY_INDEX
     allowed = {o["code"] for o in options}
     ranked = [(c, s) for c, s in _ranked(text, index) if c in allowed]
     if ranked and ranked[0][1] >= 75 and (len(ranked) == 1 or ranked[0][1] - ranked[1][1] >= 5):
         return next(o for o in options if o["code"] == ranked[0][0])
     return None
+
+
+def is_brand(word):
+    """A brand on a big list ("prakash", "vectus"): "teen vectus tank" is 3 of it."""
+    return word in _BRANDS
 
 
 def is_item_word(word):

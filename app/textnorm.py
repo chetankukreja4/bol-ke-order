@@ -120,13 +120,21 @@ def norm(text: str) -> str:
     """One spelling for many: lower case, Roman script, collapsed vowels/doubles."""
     t = deva_to_roman(text) if has_devanagari(text) else text
     t = _sizes_written(t.lower())
+    t = re.sub(r"\b([a-wyz])-(?=\d)", r"\1", t)  # a model "T-90" stays one word: "t90"
     t = re.sub(r"(?<=[a-z])-(?=[a-z0-9])", " ", t)  # parle-g -> parle g
     t = re.sub(r"[^a-z0-9.\s-]", " ", t)
     t = t.replace("ee", "i").replace("oo", "u")
     t = re.sub(r"([a-z])\1+", r"\1", t)  # aath->ath, pachchees->pachis, dass->das
     t = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", t)  # keep 2.5, drop full stops
     t = re.sub(r"\s+", " ", t).strip()
-    return " ".join(glue_sizes([_split_glued(w) for w in t.split(" ")])) if t else t
+    t = re.sub(r"\bten x\b", "tenx", t)  # the model "Ten-X", not ten of something
+    t = re.sub(r"\bof set\b", "ofset", t)  # Busy has both "Off Set" and "Offset"
+    return " ".join(glue_sizes([_SAME_WORD.get(w, w) for w in (_split_glued(w) for w in t.split(" "))])) if t else t
+
+
+# Words staff say for the word in the Busy name ("tanki" for a Tank; Busy has both).
+_SAME_WORD = {"tanki": "tank", "tanky": "tank", "tenki": "tank", "tainki": "tank", "tenk": "tank",
+              "balti": "bucket"}
 
 
 # ------------------------------------------------------------------- sizes
@@ -146,7 +154,10 @@ def _sizes_written(t):
                lambda m: _dec(int(m[1]) + int(m[2]) / int(m[3])), t)
     t = re.sub(r"(?<![\d./])([1-9]|1[0-5])\s*/\s*(2|4|8|16)(?![\d/])",
                lambda m: _dec(int(m[1]) / int(m[2])) if int(m[1]) < int(m[2]) else m[0], t)
+    t = re.sub(r"(\d)\s*mm\s*x\s*(\d+(?:\.\d+)?)\s*(?=mm)", r"\1x\2", t)  # "110mmx63mm" -> "110x63mm"
     t = re.sub(r"(\d)\s*mm(?![a-wyz])", r"\1 msize ", t)  # before "mm" is de-doubled to "m"
+    t = re.sub(r"(\d)\s*/\s*l\b", r"\1 layer", t)  # tank "Ten-X 10/L" = 10 layer
+    t = re.sub(r"\bpn\s*-?\s*(\d+)", r"\1 pnrating ", t)  # fitting class "Pn-6" is what shops call "6 kg"
     return re.sub(r"(?<![\"'“”‘’\d.])(\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?)?)\s*(''|\"|”|″|’’|'|’)", r"\1 inch ", t)
 
 
@@ -155,9 +166,12 @@ _MM = {"msize"}  # "40mm" / "40 mm", marked before letters are de-doubled ("mm" 
 # pump ratings: "1hp", "1.1kw", "1ph", "12 stage" (a "1 hp" pump is not one piece)
 _RATING = {"hp": "hp", "kw": "kw", "ph": "ph", "phase": "ph", "stage": "stage", "stg": "stage", "st": "stage"}
 _KG = {"kg", "kilo", "kgs", "kilogram"}
+_LTR = {"ltr", "ltrs", "litre", "litres", "liter", "liters", "litar", "letar", "lit", "l"}
+_LAYER = {"layer", "layers", "layar", "leyar", "lear"}
+LITRE_SIZE_MIN = 100  # "1000 litre tanki" is the tank's size; "5 litre tel" is a quantity
 _BY = {"x", "by", "into"}
 _HALF_WORDS = {"sadhe": 0.5, "sade": 0.5, "sawa": 0.25, "sava": 0.25, "pauna": -0.25}
-_SIZE_NEAR = _INCH | _MM | _KG | _BY | set(_RATING) | set(_HALF_WORDS) | {"half"}
+_SIZE_NEAR = _INCH | _MM | _KG | _BY | _LTR | _LAYER | set(_RATING) | set(_HALF_WORDS) | {"half", "pn"}
 
 
 _KG_CLASS_NEXT = {"ke", "ka", "wala", "wale", "vala", "vale"}
@@ -197,10 +211,16 @@ def _size_number(toks, i):
     return _dec(v), used
 
 
+_SPEC_WORDS = {"ke", "ka", "ki", "isi", "reg", "non", "asper", "vip", "heavy"}
+
+
 def _after_size(out):
-    """The token before is a size ('3inch'), maybe with 'ke' / 'ka' between."""
-    prev = [t for t in out[-2:] if t not in ("ke", "ka", "ki")]
-    return bool(prev) and is_size(prev[-1])
+    """The token before is a size ('3inch'), maybe with 'ke' / 'ka' or a pipe grade
+    between: "4inch isi reg 11 kg" is the pipe's weight, not 11 kilos of pipe."""
+    for t in reversed(out[-4:]):
+        if t not in _SPEC_WORDS:
+            return is_size(t)
+    return False
 
 
 def glue_sizes(toks):
@@ -221,6 +241,23 @@ def glue_sizes(toks):
             split.append(t)
     toks, out, i = split, [], 0
     while i < len(toks):
+        v, used = parse_number_at(toks, i)
+        if v is None and toks[i] in _THOUSAND:
+            v, used = 1000, 1  # "hazaar litre"
+        if v is not None and LITRE_SIZE_MIN <= v <= 20000 and i + used < len(toks) and toks[i + used] in _LTR:
+            out.append(f"{_dec(v)}ltr")  # "hazaar litre", "1000ltr", "pandrah sau litre"
+            i += used + 1
+            continue
+        if toks[i] == "pn" and i + 1 < len(toks):  # "pn chhe" = "Pn-6" = "6 kg"
+            v, used = parse_number_at(toks, i + 1)
+            if isinstance(v, int) and 1 <= v <= 20:
+                out.append(f"{v}kg")
+                i += 1 + used
+                continue
+        if toks[i] == "t" and i + 1 < len(toks) and re.fullmatch(r"\d{2,3}", toks[i + 1]):
+            out.append("t" + toks[i + 1])  # model "T-90" said as "t 90"
+            i += 2
+            continue
         num, used = _size_number(toks, i)
         if num is None:
             out.append(toks[i])
@@ -235,10 +272,14 @@ def glue_sizes(toks):
         nxt = toks[j] if j < len(toks) else ""
         if nxt in _INCH:
             unit = "inch"
-        elif nxt in _MM and "x" not in num:
-            unit = "mm"
+        elif nxt in _MM:
+            unit = "mm"  # "40mm", and a cross size "110x63mm"
         elif nxt in _RATING and "x" not in num:
             unit = _RATING[nxt]
+        elif nxt == "pnrating":
+            unit = "kg"
+        elif nxt in _LAYER and "x" not in num and float(num) <= 20:
+            unit = "layer"  # "6 layer", "das layer" tank
         elif nxt in _KG and (_after_size(out) or _class_next(toks, j + 1)):
             unit = "kg"  # "3 inch 6 kg", "saadhe das kilo ke aath pipe": the pipe's class, not kilos of pipe
         if unit:

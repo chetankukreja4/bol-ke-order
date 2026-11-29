@@ -116,7 +116,8 @@ def _say(m, v):
 def spoken_sizes(text):
     if not re.search(r"\d", text):
         return text
-    t = re.sub(r"(\d)\s*[*×xX]\s*(?=\d)", r"\1 बाय ", text)  # 2x1, 1*1/2
+    t = re.sub(r"(\d)\s*mm\s*(?=[xX]\s*\d)", r"\1", text, flags=re.I)  # "110mmx63mm" = 110 by 63 mm
+    t = re.sub(r"(\d)\s*[*×xX]\s*(?=\d)", r"\1 बाय ", t)  # 2x1, 1*1/2
     t = re.sub(r"(\d)\*", r"\1 डिग्री", t)  # "Elbow 1'' 45*": the bend angle
     t = re.sub(r"(?<![\d.])(\d)\s+(\d{1,2})\s*/\s*(2|4|8)(?![\d/])",  # 1 1/2
                lambda m: _say(m, int(m[1]) + int(m[2]) / int(m[3])), t)
@@ -125,6 +126,10 @@ def spoken_sizes(text):
     t = re.sub(r"(?<![\d.])(\d+)\.(25|5|75)(?![\d.])", lambda m: _say(m, float(m[0])), t)  # 1.5, 1.25
     t = re.sub(r"(?<=[\dऀ-ॿ])\s*" + _INCH_MARK, " इंच", t)
     t = re.sub(r"(?<=[\dऀ-ॿ])\s*kgs?\b", " किलो", t, flags=re.I)  # "6kg ISI" was "chhah k g"
+    t = re.sub(r"(?<=\d)\s*ltrs?\b", " लीटर", t, flags=re.I)  # tank "1000 Ltr", "500ltr"
+    t = re.sub(r"(?<=\d)\s*/\s*L\b", " लेयर", t)  # "Ten-X 10/L" = 10 layer
+    t = re.sub(r"(?<=\d)\s*mm\b", " एमएम", t, flags=re.I)  # "110mm"
+    t = re.sub(r"\bPn\s*-?\s*(?=\d)", "पीएन ", t, flags=re.I)  # "Pn-6"
     return re.sub(r"([ऀ-ॿ])(?=[A-Za-z])", r"\1 ", t)  # "डेढ़hp" -> "डेढ़ hp"
 
 

@@ -267,12 +267,19 @@ def _import_reply(rows, found, skipped, committed):
 
 
 @app.post("/api/items/import")
-async def items_import(file: UploadFile = File(...), commit: int = 0):
-    """Busy item list. Without commit=1 it only shows what would be loaded."""
+async def items_import(file: UploadFile = File(...), commit: int = 0, add: int = 0):
+    """Busy item list. Without commit=1 it only shows what would be loaded.
+    add=1 keeps the current list and adds the file's new items (one Busy export per
+    brand: Prakash, Vectus, Plasto); a name already on the list is left as it is."""
     rows, items, skipped = await _read_import(file, lambda r: importer.to_items(r, catalog.CATALOG))
+    if add:
+        have = {i["name"].strip().lower() for i in catalog.CATALOG}
+        skipped += [{"row": None, "name": i["name"], "reason": "pehle se list mein hai"}
+                    for i in items if i["name"].strip().lower() in have]
+        items = [i for i in items if i["name"].strip().lower() not in have]
     done = bool(commit) and bool(items)
     if done:
-        db.replace_items(items)
+        db.replace_items(([dict(i, aliases=list(i["aliases"])) for i in catalog.CATALOG] if add else []) + items)
         catalog.replace_items(db.list_items())
     return _import_reply(rows, items, skipped, done)
 

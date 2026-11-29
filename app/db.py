@@ -206,7 +206,7 @@ def reset_demo():
         c.execute("DELETE FROM sqlite_sequence WHERE name='orders'")
         c.execute("DELETE FROM meta WHERE k='baseline_seconds'")
         c.execute("DELETE FROM learned")
-    replace_items([dict(i, aliases=list(i["aliases"])) for i in SAMPLE_ITEMS])
+    replace_items([dict(i, aliases=list(i["aliases"])) for i in SAMPLE_ITEMS] + _shop_items())
     replace_parties([dict(p, aliases=list(p["aliases"])) for p in SAMPLE_PARTIES])
 
 
@@ -242,8 +242,27 @@ def list_items():
             for n, it in enumerate(SAMPLE_ITEMS):
                 c.execute("INSERT OR IGNORE INTO items (code, name, unit, grp, aliases, pos) VALUES (?,?,?,?,?,?)",
                           (it["code"], it["name"], it["unit"], it["group"], json.dumps(it["aliases"]), n))
+            for n, it in enumerate(_shop_items(), len(SAMPLE_ITEMS)):
+                c.execute("INSERT OR IGNORE INTO items (code, name, unit, grp, aliases, pos) VALUES (?,?,?,?,?,?)",
+                          (it["code"], it["name"], it["unit"], it["group"], json.dumps(it["aliases"]), n))
             c.execute("INSERT INTO meta (k, v) VALUES ('items_seeded', '1')")
         return [_item(r) for r in c.execute("SELECT * FROM items ORDER BY pos, code")]
+
+
+SHOP_ITEMS = os.path.join(os.path.dirname(__file__), "shop_items.csv")
+
+
+def _shop_items():
+    """The pilot shop's Busy items (Prakash, Vectus, Plasto; names only, no prices), added
+    to the samples on a fresh database, so the free Render host has them after every
+    restart. BKO_SHOP_ITEMS=0 turns it off (tests)."""
+    if os.environ.get("BKO_SHOP_ITEMS", "1") == "0" or not os.path.exists(SHOP_ITEMS):
+        return []
+    from . import importer
+    from .catalog import SAMPLE_ITEMS
+    with open(SHOP_ITEMS, "rb") as f:
+        rows = importer.read_table("shop_items.csv", f.read())
+    return importer.to_items(rows, SAMPLE_ITEMS)[0]
 
 
 def get_item(code):

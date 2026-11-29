@@ -157,3 +157,19 @@ def test_answer_picks_the_variant(tank_shop, phrase, answer, want):
     m = match_item(phrase)
     assert m["status"] == "unsure"
     assert choose_from(answer, m["options"])["name"] == want
+
+
+def test_fresh_database_has_the_shop_items(tmp_path, monkeypatch):
+    """Render free has no disk: every restart starts fresh, and the shop's list is there."""
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "fresh.db"))
+    items = db.list_items()
+    names = {i["name"] for i in items}
+    assert len(items) == len(catalog.SAMPLE_ITEMS) + 210
+    assert {"Lux Soap", "Plasto Dhakan", "Vectus Tank Ten-X 10/L 1000 Ltr", "Prakash Elbow 110mm Pn-6"} <= names
+    assert len({i["code"] for i in items}) == len(items)
+
+
+def test_shop_items_can_be_turned_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "off.db"))
+    monkeypatch.setenv("BKO_SHOP_ITEMS", "0")
+    assert len(db.list_items()) == len(catalog.SAMPLE_ITEMS)

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bol-ke-Order: Idea Deck</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root { --g: #14532d; --g2: #15803d; --ink: #1c1917; --muted: #4b5563; --line: #e7e5e4; --soft: #f0fdf4; --amber: #fef3c7; --amber-ink: #78350f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 13.333in; height: 7.5in; padding: 0.55in 0.7in 0.5in; position: relative; page-break-after: always; break-after: page; overflow: hidden; background: #fff; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .tag { font-size: 11pt; font-weight: 700; text-transform: uppercase; color: var(--g2); margin-bottom: 6px; }
+  h1 { font-size: 32pt; line-height: 1.1; margin: 0 0 14px; color: var(--g); }
+  h2 { font-size: 15pt; margin: 0 0 6px; color: var(--g); }
+  p, li { font-size: 13.5pt; line-height: 1.4; margin: 0 0 6px; }
+  ul { margin: 0; padding-left: 20px; }
+  .small, .small li { font-size: 11pt; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+  .card { border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #fff; }
+  .card.soft { background: var(--soft); border-color: #bbf7d0; }
+  .card.warn { background: var(--amber); border-color: #fcd34d; }
+  .card.warn h2 { color: var(--amber-ink); }
+  .big { font-size: 30pt; font-weight: 800; color: var(--g); line-height: 1.05; }
+  .foot { position: absolute; bottom: 0.25in; left: 0.7in; right: 0.7in; display: flex; justify-content: space-between; font-size: 9.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12pt; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); color: var(--g); }
+  .flow { display: flex; gap: 8px; align-items: stretch; margin: 8px 0 14px; }
+  .step { flex: 1; border: 1.5px solid #bbf7d0; background: var(--soft); border-radius: 12px; padding: 10px; font-size: 11.5pt; line-height: 1.3; }
+  .step b { display: block; font-size: 12.5pt; color: var(--g); margin-bottom: 3px; }
+  .arrow { align-self: center; color: var(--g2); font-weight: 800; font-size: 16pt; }
+  .quote { font-size: 15pt; background: var(--soft); border-left: 5px solid var(--g2); padding: 12px 16px; border-radius: 6px; margin: 8px 0 12px; }
+  .title-slide { background: var(--g); color: #fff; }
+  .title-slide h1 { color: #fff; font-size: 54pt; margin-top: 0.6in; }
+  .title-slide p { color: #dcfce7; font-size: 17pt; }
+  .title-slide .foot { color: #bbf7d0; border-color: #166534; }
+  .pill { display: inline-block; background: #166534; color: #fff; border-radius: 99px; padding: 4px 12px; font-size: 11.5pt; margin: 4px 6px 0 0; }
+  code { font-family: Consolas, monospace; font-size: 0.92em; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide title-slide">
+  <div class="tag" style="color:#86efac">Build for Bharat · Round 2 · Livelihoods and small business</div>
+  <h1>Bol-ke-Order</h1>
+  <p style="font-size:22pt;color:#fff;margin-bottom:14px">Phone orders for Indian wholesale shops, taken by voice.<br>Staff speak the order in Hinglish. The app reads it back, asks only what is unclear, and saves only after "haan, pakka".</p>
+  <p>Extension of our Round 1 idea. Team: Chetan Kukreja, Yashasvi Bakshi.</p>
+  <div style="margin-top:18px">
+    <span class="pill">Code: github.com/chetankukreja4/bol-ke-order</span>
+    <span class="pill">Live: bol-ke-order.onrender.com</span>
+  </div>
+  <div class="foot"><span>Bol-ke-Order · Idea deck</span><span>30 Nov 2026</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="tag">The problem</div>
+  <h1>Every phone order is written twice, and mistakes are found only after dispatch</h1>
+  <div class="grid2">
+    <div>
+      <p>In Indian wholesale shops, many orders arrive as phone calls. Today:</p>
+      <ul>
+        <li>Staff listen and write the order on a paper slip (parchi).</li>
+        <li>Later someone types the same order again into billing software such as Busy.</li>
+        <li>A wrong item or quantity means goods come back, extra transport cost and a second dispatch.</li>
+        <li>Staff are often counting and packing with both hands busy when the phone rings.</li>
+      </ul>
+    </div>
+    <div class="card soft">
+      <h2>What one wholesaler told us (Round 1 interview)</h2>
+      <ul>
+        <li>About <b>20 phone orders a day</b>.</li>
+        <li>A small order takes about <b>2 minutes</b> to write; a large one <b>5 to 10 minutes</b>. Then it is typed into Busy.</li>
+        <li>Wrong orders lead to returned goods and goods sent again.</li>
+        <li>His staff would share call recordings rather than repeat the order.</li>
+        <li>He agreed to test a prototype in his shop and said he would pay about <b>Rs 2,000 a year</b>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order</span><span>2</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="tag">The solution</div>
+  <h1>The order already exists as speech. We use the speech itself as the input.</h1>
+  <div class="flow">
+    <div class="step"><b>1. Speak or upload</b>Hold "Order bolo", or upload the call recording / WhatsApp voice note, or paste a call transcript.</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>2. Heard vs understood</b>The screen shows what was heard next to what the app understood: party, items, quantity, unit, delivery day.</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>3. Read back</b>The app reads the order back in a Hindi voice and asks one question at a time: "Kaun sa soap brand?"</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>4. "Haan, pakka"</b>Nothing is saved until staff confirm by voice or tap.</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>5. Parchi + Busy CSV</b>Printable parchi, WhatsApp share, and a CSV ready for entry into Busy.</div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Example</h2>
+      <p>"ABC wale ko 10 carton sabun, 5 carton tel, kal bhej dena"</p>
+      <p>→ "ABC Traders, 10 carton soap, 5 carton oil, delivery kal. Kaun sa soap brand?"</p>
+      <p>→ "Lux" → "nahi, aath carton" → "haan, pakka" → Parchi saved with 8 carton Lux.</p>
+    </div>
+    <div class="card">
+      <h2>Also by voice</h2>
+      <ul>
+        <li>Dispatch: "ABC ka maal gaya, rickshaw se" or "Order 3, 4 aur 5 ek hi truck mein gaye".</li>
+        <li>Corrections change only that line: "nahi, aath carton", "nahi, parso".</li>
+        <li>The shop's own item and party list comes from a Busy export or an Excel template.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order</span><span>3</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="tag">Why voice first</div>
+  <h1>Voice is not a dictation add-on. It is how orders are captured, corrected and confirmed.</h1>
+  <div class="grid3">
+    <div class="card"><h2>The input is already spoken</h2><p>The customer says the order on the phone. Today a person listens, writes and types it again. We take the spoken call directly, so nobody rebuilds a 15-item order from memory.</p></div>
+    <div class="card"><h2>Hands are busy</h2><p>Staff are counting cartons and packing. Hold-to-talk or tap-to-lock lets them speak without typing. The app talks back, so they do not have to read every line.</p></div>
+    <div class="card"><h2>Read-back catches mistakes</h2><p>Every quantity, unit and item is read back before saving. A wrong number is caught at the counter, not after the truck has left.</p></div>
+  </div>
+  <div class="quote" style="margin-top:18px">Languages: Hinglish (Hindi mixed with English item names and numbers), in Roman or Hindi script, with Delhi, Haryana and Punjabi words. Numbers such as "das", "dus", "ten", "pachees", "saadhe teen sau", "dedh hazaar" and "दस" are all understood.</div>
+  <div class="foot"><span>Bol-ke-Order</span><span>4</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="tag">Trust</div>
+  <h1>A confidently wrong order is worse than a slow one. So the app never guesses.</h1>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><b>Generic word</b> ("sabun") → asks the brand.</li>
+        <li><b>Unknown or weak match</b> → shows the top matches and asks. The line turns yellow: "Pakka nahi hoon".</li>
+        <li><b>Two quantities heard</b> ("10 ya 12", "10 se 12") → asks which.</li>
+        <li><b>Two similar parties</b> ("Sharma ji") → asks which Sharma.</li>
+        <li><b>Sizes</b> are part of the item name, never a quantity: "elbow 1 inch" is never Elbow 2".</li>
+        <li><b>Prices and discounts</b> are never changed or stored. Bargaining talk in a call is ignored.</li>
+        <li><b>Unclear audio</b> → "Awaaz saaf nahi aayi, dobara bolein", and the recording is kept for a retry.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card soft">
+        <h2>No LLM in the order path</h2>
+        <p>Extraction, number conversion and item matching are plain, testable code. The same words always give the same order. The server checks again before saving (names from the lists, known unit, near date, quantity up to 9999).</p>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Learns the shop's words</h2>
+        <p>When staff link a yellow line to the right item and confirm, the heard words become a spoken name of that item. It learns only after confirm, never numbers, and every learned word can be removed.</p>
+      </div>
+      <div class="card warn" style="margin-top:14px"><p style="margin:0">Consent: the app reminds staff that recording a customer's call needs the customer's consent.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order</span><span>5</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="tag">What is built and working</div>
+  <h1>A working prototype, tested on a real wholesaler's lists and calls</h1>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li>Five screens: Home (speak, upload, paste, type), Orders, Dispatch, Items, Pilot.</li>
+        <li>Speech: Sarvam speech-to-text for Hindi / English / Hinglish when a key is set; the browser's own speech recognition otherwise. Long recordings are cut into 25-second parts.</li>
+        <li>Read-back in a local Hindi voice (Piper), free and offline.</li>
+        <li>Saved orders in SQLite; parchi, WhatsApp text and a CSV for Busy.</li>
+        <li>An order confirmed with no network waits on the phone and is saved later, once.</li>
+        <li>Starts with one command (<code>docker compose up --build</code>) and no keys. 408 automated tests run on every change.</li>
+      </ul>
+    </div>
+    <div class="card soft">
+      <h2>Tested with real shop data</h2>
+      <ul>
+        <li>A real wholesaler's Busy item lists: 231 pipe fittings, 90 pumps, and 210 Prakash, Vectus and Plasto pipe and tank items, imported with nothing skipped.</li>
+        <li>Two real call recordings (5.5 and 3 minutes): no party, day, fare or size guessed.</li>
+        <li>A noisy two-person test call (2 min 48 s): about 9 seconds to transcribe; the right items and quantities, the party asked.</li>
+        <li>80 real-style Hinglish orders all right after fixes, plus 22 written later as unseen checks, all right.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small" style="margin-top:12px">Not yet tested: a full day of real orders in the shop, and the phone microphone on the live link. That is the first step of the launch plan.</p>
+  <div class="foot"><span>Bol-ke-Order</span><span>6</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="tag">Who it is for · Addressable market</div>
+  <h1>Start with wholesale shops that take phone orders and bill in Busy</h1>
+  <div class="grid3">
+    <div class="card soft">
+      <div class="big">3 shops</div>
+      <h2>Pilot (now)</h2>
+      <p>The wholesaler we interviewed (he has agreed) and two more we can reach. Pipes, fittings, tanks, pumps, kirana.</p>
+    </div>
+    <div class="card">
+      <div class="big">~6 lakh</div>
+      <h2>Businesses using Busy</h2>
+      <p>Busy Infotech says over 6,00,000 businesses in India use Busy for billing and inventory. Our CSV export is made for Busy entry. Not all are wholesalers; this is the reachable pool, not our count.</p>
+    </div>
+    <div class="card">
+      <div class="big">~2.5 crore</div>
+      <h2>Retail and wholesale traders</h2>
+      <p>Traders the Government said would benefit when retail and wholesale trade was brought under MSME in July 2021. The outer limit of who takes orders by phone.</p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div>
+      <h2>Users</h2>
+      <ul>
+        <li>Counter staff and owners, aged 22 to 55, standing at a busy counter with background noise.</li>
+        <li>Kirana, hardware and PVC, pipe and tank, pump and motor wholesalers and distributors.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>What we do not claim</h2>
+      <p>We have not verified how many wholesalers take most orders by phone. The pilot will measure it in real shops before we size the market further.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: busy.in/our-journey (company figure); Business Standard, 3 Jul 2021, "Centre includes retail and wholesale under MSMEs to benefit 2.5 crore traders"</span><span>7</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="tag">What it depends on</div>
+  <h1>One paid service, with free fallbacks for everything else</h1>
+  <table>
+    <tr><th style="width:22%">Dependency</th><th style="width:26%">What it does</th><th style="width:18%">Cost</th><th>If it gets costly or stops</th></tr>
+    <tr><td><b>Sarvam AI speech-to-text</b> (saaras)</td><td>Hindi / Hinglish speech to text for the live mic and uploaded calls</td><td>Rs 30 per hour of audio on Sarvam's API pricing page (one Sarvam page shows Rs 1.25 per minute)</td><td>Live mic switches to the browser's free speech recognition; typing and pasting a call transcript always work. Only call uploads stop until another speech engine is added in one file (<code>app/stt.py</code>).</td></tr>
+    <tr><td><b>Browser speech recognition</b></td><td>Free live-mic fallback</td><td>Free</td><td>Works best in Chrome / Edge and needs internet. If missing, the app records and uses Sarvam.</td></tr>
+    <tr><td><b>Piper Hindi voice</b></td><td>Reads the order back</td><td>Free, runs on our server</td><td>Falls back to the phone's own voice.</td></tr>
+    <tr><td><b>ffmpeg, SQLite, FastAPI</b></td><td>Audio cutting, storage, server</td><td>Free, open source</td><td>No vendor risk.</td></tr>
+    <tr><td><b>Hosting</b></td><td>Demo: Render free plan</td><td>Free now; small paid server for pilots</td><td>Any Docker host or the shop's own PC.</td></tr>
+  </table>
+  <p class="small" style="margin-top:10px">No large language model is used. We removed it on 27 Nov to keep one paid dependency and to make every order decision testable code. A local speech model (Vosk) was tried and failed on noisy calls, so Sarvam stays for now.</p>
+  <div class="foot"><span>Source: docs.sarvam.ai/api/pricing (checked 30 Nov 2026)</span><span>8</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="tag">Cost risk</div>
+  <h1>Speech cost can exceed what a shop pays. We will measure it in the pilot.</h1>
+  <div class="grid2">
+    <div>
+      <h2>Our estimate (assumptions, not measured yet)</h2>
+      <table>
+        <tr><th>Case</th><th>Audio per day</th><th>Speech cost per year</th></tr>
+        <tr><td>20 spoken orders, about 30 s each</td><td>10 min</td><td>Rs 1,500 to 3,750</td></tr>
+        <tr><td>20 uploaded calls, about 3 min each</td><td>60 min</td><td>Rs 9,000 to 22,500</td></tr>
+      </table>
+      <p class="small">At Rs 30 to Rs 75 per hour of audio, 300 working days a year.</p>
+    </div>
+    <div>
+      <h2>How we keep it under the Rs 2,000 a year the shop said it would pay</h2>
+      <ul>
+        <li>Spoken orders first: they are short. Full call uploads only when needed.</li>
+        <li>Use the free browser recogniser for clear, short orders; send to Sarvam only when the result is unclear.</li>
+        <li>Price as a yearly base plus a call-upload pack, decided after we see real minutes per shop.</li>
+        <li>Talk to Sarvam about volume pricing once several shops use it.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order</span><span>9</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="tag">Go-to-market · Launch plan</div>
+  <h1>Prove it in 3 shops, then grow through the first wholesaler's market</h1>
+  <div class="grid3">
+    <div class="card soft">
+      <h2>Step 1 · Pilot (30 days)</h2>
+      <ul>
+        <li>3 shops: the wholesaler who agreed, plus two more.</li>
+        <li>Day 1: import their Busy items and parties, practise on 5 to 10 old call recordings so the app learns their words.</li>
+        <li>Stopwatch 5 orders the old way as the baseline.</li>
+        <li>The app's Pilot tab records time to confirm, questions and corrections.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Step 2 · Same market</h2>
+      <ul>
+        <li>Wholesalers in one market know each other. The first shop shows it to neighbours.</li>
+        <li>Onboarding is a Busy export or a filled Excel sheet, so setup takes minutes.</li>
+        <li>WhatsApp parchi shares carry the name to retailers who order.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Step 3 · Grow</h2>
+      <ul>
+        <li>Busy accountants and dealers who set up shops' billing.</li>
+        <li>Trade associations by product line (pipes, hardware, kirana).</li>
+        <li>More languages and accents after Hinglish works in real shops.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order</span><span>10</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="tag">How we will know it worked</div>
+  <h1>Three numbers, measured in the pilot shops over 30 days</h1>
+  <table>
+    <tr><th style="width:36%">Measure</th><th style="width:30%">Today</th><th>Target</th></tr>
+    <tr><td>Time from end of call to confirmed order</td><td>2 min (small) to 10 min (large), then Busy entry</td><td>Under 1 minute for a typical order</td></tr>
+    <tr><td>Returned or re-dispatched orders per month</td><td>Recorded for each shop before the pilot</td><td>Half</td></tr>
+    <tr><td>Orders right after saving, and use</td><td>Not measured</td><td>95% of orders need no item or quantity correction; staff use it for at least 15 of 20 daily orders</td></tr>
+  </table>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card warn">
+      <h2>Main risk</h2>
+      <p>Wrong speech recognition in a noisy shop. That is why every quantity is read back, unclear items are flagged, and nothing saves without "haan, pakka". If accuracy stays below target, the idea fails.</p>
+    </div>
+    <div class="card">
+      <h2>Kept out of the prototype on purpose</h2>
+      <p>Dues and payment follow-up, login for many shops, direct Busy integration (CSV only for now), price changes of any kind.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order</span><span>11</span></div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <div class="tag">Round 3 · Next</div>
+  <h1>What we build next in the same idea</h1>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li>Run the 3-shop pilot and publish the real numbers.</li>
+        <li>Cheaper speech: free recogniser first, paid speech only when needed; try an offline model for short orders.</li>
+        <li>Party list import from Busy and per-shop setup in one go.</li>
+        <li>Dues reminders by voice with fixed calculations and spoken confirmation (planned module, never changes prices).</li>
+        <li>Direct entry into Busy instead of CSV, if Busy allows it.</li>
+      </ul>
+    </div>
+    <div class="card soft">
+      <h2>Try it</h2>
+      <p><b>Live:</b> https://bol-ke-order.onrender.com<br><span class="small">Free host: the first open can take about 20 seconds while it wakes up.</span></p>
+      <p><b>Code:</b> https://github.com/chetankukreja4/bol-ke-order<br><span class="small">docker compose up --build, then open http://localhost:8000. No keys needed.</span></p>
+      <p><b>Try saying:</b> "Gupta ji ko das peti Lux aur pachees bori cheeni parso", then "haan, pakka".</p>
+    </div>
+  </div>
+  <div class="foot"><span>Bol-ke-Order · Team: Chetan Kukreja, Yashasvi Bakshi</span><span>12</span></div>
+</section>
+
+</body>
+</html>

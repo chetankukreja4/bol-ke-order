@@ -1,9 +1,10 @@
 # Handoff: Bol-ke-Order
 
-Last updated: 29 Nov 2026 (branch `claude/project-thread-5ane6o`, built on `main` e40647f = PR #24). Read this first if you are picking up the project.
+Last updated: 4 Dec 2026 (branch `docs/finale-plan`, built on `main` 0413122 = PR #25). Read this first if you are picking up the project.
 
 ## 0. Start here (picking up on another account)
 
+- **4 Dec: shortlisted for the finale.** Round 2 was submitted on 30 Nov (repo, video, deck, live link). Scaler result page: "You are selected!". **Finale: 13 Dec 2026, Scaler campus, Electronic City, Bengaluru; check-in from 7:30 am, closes 8:00 pm.** The owner must fill the RSVP form by **8 Dec** (link in the Scaler mail of 4 Dec) or the seat is lost; the check-in slot and what to bring come in the next mail. The panel wants to see the final product in person. Finale plan: section 3a.
 - **State on 29 Nov morning:** `main` is at 16e76b4 (PR #21 merged: UI polish, Hinglish labels, question first, 44 px buttons; before it #20: mic hold / lock, Home tab). Everything from 28 Nov is on `main`, including learning from confirmed orders. 360 tests, CI (pytest + compose) green. Feature freeze: fix only what a real shop test shows. **29 Nov:** the owner's Prakash / Vectus / Plasto lists (210 items) work by voice (PR #24 merged) and, after the follow-up PR, are **built in**: `app/shop_items.csv` (names only, no prices) is added to the 20 samples on every fresh database, so the Render link has all 230 items after every restart. On a database that already has items (the owner's Docker PC), use Items → "＋ Aur items jodo" once.
 - **Live link:** https://bol-ke-order.onrender.com (Render free; sleeps when idle, first open took 18 s on 29 Nov; no disk, so orders and imported lists reset on restart). Fine for the demo, not for the shop pilot. **Two problems found on 29 Nov morning:** (1) it ran `app.js?v=19`, older than `main` (v20 after #20, v21 after #21), so Render did not auto-deploy after the merges: check auto-deploy or use Manual Deploy; (2) `BKO_PIN` was on, so the app showed nothing without the PIN. **Fixed 29 Nov ~11:20 am IST:** `BKO_PIN` set to empty on the Render service (the app treats empty as no PIN) and redeployed; `/api/config` now gives 200 without a PIN and the page serves `app.js?v=21`. Judges test the link until 2 Dec. Put the PIN back only on a pilot host with real data, never on this demo link. Scaler: keep the repo and link public and working until 2 Dec.
 - **Next, in this order:** (1) shop day: import all items in one file + the party list, practice run, real orders, Pilot CSV (section 8 checklist; for the pilot use a host with a disk at `/data`); (2) video ≤ 3 min (section 9) and idea deck (section 10); (3) submit by **30 Nov 11:59 pm** (section 3).
@@ -42,8 +43,8 @@ The Round 2 brief (Scaler × Wispr Flow message): "build a working prototype for
 | Item | Status |
 |---|---|
 | 1. Public GitHub code with `docker-compose.yml`, starts with no secret keys, 300+ lines of own code | Done. About 5,100 lines of app code (3,400 Python + 1,700 web) + 1,750 lines of tests. Starts with no keys; a missing key shows "key not set". CI checks this on every push. |
-| 2. YouTube video walkthrough, 3 minutes or less | **To do.** Plan in section 9. Record it from the real shop test. |
-| 3. Idea deck (we plan a PDF: problem, users and how many, what it depends on, launch plan), key points as text | **To do.** Notes in section 10. Use the Pilot tab numbers. |
+| 2. YouTube video walkthrough, 3 minutes or less | Done, submitted 30 Nov (owner). |
+| 3. Idea deck (we plan a PDF: problem, users and how many, what it depends on, launch plan), key points as text | Done, submitted 30 Nov: `docs/deck/` (section 3a). No pilot numbers yet, so it states targets. |
 | 4. Live link (optional bonus) | **Up** for test runs: https://bol-ke-order.onrender.com (Render free, section 2). Also needed for the phone mic (HTTPS). See `DEPLOY.md`. |
 
 Plan agreed on 27 Nov: feature freeze; only fix what the real shop test shows. Day 1 deploy + import the shop's lists + practice run; day 2 real orders in the shop (record the video, download the Pilot CSV); day 3 fixes, deck, video; submit on the 30th well before 11:59 pm.
@@ -53,6 +54,17 @@ Progress on day 1 (27 Nov): the wholesaler's real Busy item lists (pipe fittings
 Progress on 28 Nov: pre-submission review and fixes (#15), Hinglish check and fixes (#16), noisy two-person calls (#17), learning from confirmed orders (committed, not pushed), Docker with Sarvam checked on the owner's PC, Render free deploy started, local Vosk speech model tried on the owner's PC and not added (section 8).
 
 A friend running `docker compose up --build` on their own machine is still a good last check (the organisers' tip).
+
+## 3a. Finale (13 Dec 2026, Bengaluru, in person)
+
+Submitted on 30 Nov: the deck went in as `docs/deck/Bol-ke-Order_Idea_Deck_text.pdf` (plain Helvetica text, 19 pages). The designed `Bol-ke-Order_Idea_Deck.pdf` (12 slides, printed from `deck.html` with Edge) was refused by Scaler's checker ("We can't read text in this PDF"), although pypdf reads it. For any future upload with a text check, use the plain-text version or rebuild it from the designed PDF (pypdf text → reportlab Helvetica, `₹` written as "Rs").
+
+To do before 13 Dec, in this order:
+1. **RSVP form by 8 Dec** (owner; also confirm whether Yashasvi comes).
+2. **Demo that does not depend on the hall's internet or Render.** Render free sleeps and resets; campus WiFi is unknown. Run the app on the laptop (Windows: `.venv\Scripts\python -m uvicorn app.main:app --port 8000`, or Docker `docker compose up --build` on the PC that has Docker) and open http://localhost:8000: the mic works on localhost without HTTPS. Speech still needs internet (Sarvam or the browser recogniser), so carry a phone hotspot. With no internet at all, typing or pasting the order still works, and the Hindi read-back (Piper, local) still speaks. Pre-load the shop's items and a few saved orders; keep Render as the second option and open it once in the morning to wake it.
+3. **Phone mic and a noisy room**: not tested yet (section 7). Test on the phone in a loud place before the finale.
+4. **A real shop day** (section 8 checklist) to get real numbers from the Pilot tab: the deck had targets only.
+5. **Demo script + a backup screen recording** in case something fails on stage.
 
 ## 4. How it works
 
@@ -209,6 +221,7 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
+| finale plan (branch `docs/finale-plan`) | Shortlisted for the 13 Dec finale; RSVP by 8 Dec. New section 3a (finale to-do, offline demo setup). Deck added in `docs/deck/`: `deck.html` + designed PDF (12 slides) + the plain-text PDF that was submitted, and why. Section 3: video and deck done. Docs only |
 | built-in shop items (branch `claude/project-thread-5ane6o`, after #24) | Owner did not see the new items on the live link: Render free has no disk, so an upload is lost on every restart. Now `app/shop_items.csv` (210 names, no prices) is seeded with the samples on a fresh DB and on Demo reset (`db._shop_items`, off with `BKO_SHOP_ITEMS=0`). Demo reset test updated. 408 tests |
 | tank lists (branch `claude/project-thread-5ane6o`) | Owner's Prakash pipe, Prakash fitting, Vectus and Plasto Busy lists (210 items) made to work by voice: litres, layers, Pn class, mm cross sizes, "tanki", models T-90 / Ten-X, joined names (`textnorm`, `importer`); matcher: long Busy names match when all said words are in them, a said brand drops other brands' short names, missing words cost, tied options all shown, answers "6 kilo wala" / "sticker wala"; a weak number word ("ek", "teen", "do") before a brand is a quantity; new import mode `POST /api/items/import?add=1` and Items button "＋ Aur items jodo" that keeps the current list; voice says "लीटर", "एमएम", "पीएन", "लेयर". `?v=22` (app.js). 408 tests (`tests/test_tanks.py`) |
 | start here (branch `docs/start-here`) | New section 0 "Start here" for the next account: state on 29 Nov (main 16e76b4 after #21), live link, next steps, way of working, private data, local copies. Brings back the section from the unpushed local branch `docs-update-4`, updated. Also: PR #21 checked before merging (359 pass + 1 skip; phone 375 px light and dark: question first, brand question, parchi, "Aur", Dispatch empty and pending lists, no console errors; mic not tested) and the live link's two problems. Docs only |

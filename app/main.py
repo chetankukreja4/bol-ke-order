@@ -322,12 +322,19 @@ def parties_list():
 
 
 @app.post("/api/parties/import")
-async def parties_import(file: UploadFile = File(...), commit: int = 0):
-    """Busy account list (customers). Without commit=1 it only shows what would be loaded."""
+async def parties_import(file: UploadFile = File(...), commit: int = 0, add: int = 0):
+    """Busy account list (customers). Without commit=1 it only shows what would be loaded.
+    add=1 keeps the current parties and adds the file's new ones (a second Busy file,
+    say another customer group); a name already on the list is left as it is."""
     rows, parties, skipped = await _read_import(file, lambda r: importer.to_parties(r, catalog.PARTIES))
+    if add:
+        have = {p["name"].strip().lower() for p in catalog.PARTIES}
+        skipped += [{"row": None, "name": p["name"], "reason": "pehle se list mein hai"}
+                    for p in parties if p["name"].strip().lower() in have]
+        parties = [p for p in parties if p["name"].strip().lower() not in have]
     done = bool(commit) and bool(parties)
     if done:
-        db.replace_parties(parties)
+        db.replace_parties(([dict(p, aliases=list(p["aliases"])) for p in catalog.PARTIES] if add else []) + parties)
         catalog.replace_parties(db.list_parties())
     return _import_reply(rows, parties, skipped, done)
 

@@ -91,3 +91,38 @@ def test_pin_tries_counted_per_phone_behind_a_proxy():
     assert main._client(_Req("10.0.0.5", "49.36.1.2, 10.0.0.1")) == "49.36.1.2"  # Render's proxy
     assert main._client(_Req("49.36.1.2", "1.2.3.4")) == "49.36.1.2"  # a phone cannot fake it
     assert main._client(_Req("10.0.0.5")) == "10.0.0.5"
+
+
+@pytest.fixture
+def sample_parties():
+    yield
+    db.replace_parties([dict(p, aliases=list(p["aliases"])) for p in catalog.SAMPLE_PARTIES])
+    catalog.replace_parties(db.list_parties())
+
+
+def _parties(csv_text, q):
+    return client.post(f"/api/parties/import?{q}", files={"file": ("p.csv", csv_text.encode(), "text/csv")})
+
+
+def test_a_second_party_file_can_be_added(sample_parties):
+    """Busy gives one file per customer group; the second must not wipe the first."""
+    before = {p["name"] for p in client.get("/api/parties").json()}
+    r = _parties("Name\nAurora Traders\nGupta Kirana\n", "add=1").json()  # preview only
+    assert r["count"] == 1 and not r["committed"]
+    assert any(s["name"] == "Gupta Kirana" and "pehle se" in s["reason"] for s in r["skipped"])
+    assert _parties("Name\nAurora Traders\nGupta Kirana\n", "add=1&commit=1").json()["committed"]
+    after = {p["name"] for p in client.get("/api/parties").json()}
+    assert after == before | {"Aurora Traders"}
+    assert build_draft_party("Aurora Traders ko 10 carton lux kal") == "Aurora Traders"
+    codes = [p["code"] for p in client.get("/api/parties").json()]
+    assert len(codes) == len(set(codes))
+
+
+def test_a_party_file_without_add_still_replaces(sample_parties):
+    assert _parties("Name\nAurora Traders\n", "commit=1").json()["committed"]
+    assert [p["name"] for p in client.get("/api/parties").json()] == ["Aurora Traders"]
+
+
+def build_draft_party(text):
+    d = client.post("/api/parse", json={"text": text, "source": "typed"}).json()
+    return (d["party"].get("party") or {}).get("name")

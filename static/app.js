@@ -815,7 +815,7 @@ function initItems() {
   $('itemForm').onsubmit = (e) => { e.preventDefault(); saveItem(); };
   $('itemDelete').onclick = deleteItem;
   $('partySearch').addEventListener('input', renderParties);
-  [['impItems', 'items'], ['impItemsAdd', 'items', true], ['impParties', 'parties']].forEach(([id, kind, add]) => $(id).onchange = (e) => {
+  [['impItems', 'items'], ['impItemsAdd', 'items', true], ['impParties', 'parties'], ['impPartiesAdd', 'parties', true]].forEach(([id, kind, add]) => $(id).onchange = (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (f) previewImport(kind, f, !!add);
   });
@@ -859,8 +859,8 @@ function renderParties() {
     </div>`).join('') : empty(q ? `No party matches "${esc(q)}".` : 'No parties yet.');
 }
 
-// Busy import: first a preview, then "haan" replaces the whole list. Items can also be
-// added to the current list (Busy exports one file per brand).
+// Busy import: first a preview, then "haan" replaces the whole list. Items and parties can
+// also be added to the current list (Busy exports one file per brand or customer group).
 const IMPORT_LABEL = { items: 'items', parties: 'parties' };
 async function previewImport(kind, file, add = false) {
   const box = $('impBox');

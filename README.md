@@ -36,6 +36,8 @@ python scripts/get_voice.py                                          # local Hin
 
 The live mic needs Chrome or Edge and HTTPS (or localhost).
 
+Demo on a laptop with ready-made data (no internet needed except for speech): double-click `demo.cmd` on Windows, or `python scripts/demo.py`. It uses its own `data/demo.db` with the sample and shop items and a few practice orders, and never touches `data/orders.db`.
+
 ## How it works
 
 ```

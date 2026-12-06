@@ -4,6 +4,7 @@ import copy
 import csv
 import hashlib
 import hmac
+import ipaddress
 import time
 import io
 import json
@@ -83,6 +84,19 @@ async def shop_pin(request, call_next):
     return await call_next(request)
 
 
+def _client(request):
+    """The phone's own address. Behind a host's proxy (Render) every phone comes from
+    the proxy's address, so 5 wrong PINs on one phone would lock out the whole shop;
+    the proxy puts the real address first in X-Forwarded-For."""
+    peer = request.client.host if request.client else "?"
+    try:
+        behind_proxy = ipaddress.ip_address(peer).is_private  # the host's own proxy, not a phone
+    except ValueError:
+        behind_proxy = False
+    fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip() if behind_proxy else ""
+    return fwd or peer
+
+
 class PinIn(BaseModel):
     pin: str
 
@@ -90,8 +104,10 @@ class PinIn(BaseModel):
 @app.post("/api/login")
 def login(body: PinIn, request: Request):
     pin = os.getenv("BKO_PIN", "").strip()
-    who = request.client.host if request.client else "?"
+    who = _client(request)
     now = time.monotonic()
+    for k in [k for k, ts in _login_fails.items() if not ts or now - ts[-1] >= LOGIN_WINDOW]:
+        _login_fails.pop(k, None)  # old entries go, so the table never grows without end
     recent = [t for t in _login_fails.get(who, []) if now - t < LOGIN_WINDOW]
     _login_fails[who] = recent
     if pin and len(recent) >= LOGIN_TRIES:
@@ -162,7 +178,7 @@ async def transcribe(file: UploadFile = File(...)):
     name = (file.filename or "audio").lower()
     if not name.endswith(ALLOWED):
         raise HTTPException(400, "Use m4a, ogg, mp3, wav or webm audio")
-    data = await file.read()
+    data = await file.read(MAX_UPLOAD + 1)  # never more than the limit in memory
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "File too large")
     if not data:
@@ -357,6 +373,8 @@ def create_order(body: DraftIn):
     d["party"]["party"]["name"] = catalog.PARTIES_BY_CODE[d["party"]["party"]["code"]]["name"]
     for ln in d["lines"]:
         ln["item"]["name"] = catalog.ITEMS_BY_CODE[ln["item"]["code"]]["name"]
+        q = float(ln["qty"])  # checked above: a real number, never "10" as text
+        ln["qty"] = int(q) if q.is_integer() else q
     d["heard"] = str(d.get("heard") or "")[:5000]
     if d.get("edit_of") is not None:  # an edited order keeps its number
         o = db.get_order(int(d["edit_of"]))
@@ -401,13 +419,19 @@ def orders():
     return db.list_orders_for_ui()
 
 
+def safe_cell(v):
+    """A name like '=HYPERLINK(...)' would run as a formula when the CSV opens in Excel."""
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def _csv(rows):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["order_id", "party", "item_code", "item_name", "quantity", "unit", "delivery_date", "status"])
     for o in rows:
         for ln in o["lines"]:
-            w.writerow([o["id"], o["party"], ln["code"], ln["name"], ln["qty"], ln["unit"], o["delivery_date"], o["status"]])
+            w.writerow([safe_cell(v) for v in (o["id"], o["party"], ln["code"], ln["name"], ln["qty"], ln["unit"],
+                                               o["delivery_date"], o["status"])])
     buf.seek(0)
     return buf
 
@@ -532,7 +556,7 @@ def pilot_baseline(body: BaselineIn):
 @app.get("/api/pilot.csv")
 def pilot_csv():
     buf = io.StringIO()
-    csv.writer(buf).writerows(pilot.csv_rows(db.list_orders(100000)))
+    csv.writer(buf).writerows([safe_cell(v) for v in r] for r in pilot.csv_rows(db.list_orders(100000)))
     buf.seek(0)
     return StreamingResponse(buf, media_type="text/csv",
                              headers={"Content-Disposition": 'attachment; filename="pilot-numbers.csv"'})

@@ -284,12 +284,19 @@ def save_item(item, old_code=None):
 
 
 def replace_items(items):
-    """Swap the whole item list (Busy import). Orders keep their own copy of names."""
+    """Swap the whole item list (Busy import). Orders keep their own copy of names.
+    Words the shop taught the app stay: an item keeps its code across imports, and
+    its learned words are put back into its spoken names (a Busy file never has them)."""
     with _conn() as c:
+        taught = {}
+        for r in c.execute("SELECT item_code, words FROM learned ORDER BY id"):
+            taught.setdefault(r["item_code"], []).append(r["words"])
         c.execute("DELETE FROM items")
         for n, it in enumerate(items):
+            extra = [w for w in dict.fromkeys(taught.get(it["code"], [])) if w not in it["aliases"]][-30:]
+            aliases = list(it["aliases"])[:30 - len(extra)] + extra  # the taught words are never the ones cut
             c.execute("INSERT INTO items (code, name, unit, grp, aliases, pos) VALUES (?,?,?,?,?,?)",
-                      (it["code"], it["name"], it["unit"], it["group"], json.dumps(it["aliases"]), n))
+                      (it["code"], it["name"], it["unit"], it["group"], json.dumps(aliases), n))
         c.execute("INSERT OR IGNORE INTO meta (k, v) VALUES ('items_seeded', '1')")
 
 

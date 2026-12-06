@@ -3,6 +3,7 @@
 The server is stateless: the browser keeps the draft JSON and sends it back
 with each spoken answer. Every function here is plain code (no LLM).
 """
+import math
 import re
 import uuid
 
@@ -432,10 +433,30 @@ def remove_line(d, line_id):
     return finish(d)
 
 
+def _qty(v):
+    """A real, finite quantity, or None. NaN once saved broke every order list."""
+    if isinstance(v, bool):
+        return None
+    try:
+        q = float(v)
+    except (TypeError, ValueError):
+        return None
+    return q if math.isfinite(q) else None
+
+
 def validate_for_save(d):
     """Server-side check before saving. Returns error text or None.
     The browser holds the draft, so nothing in it is trusted: codes must be on
     the lists, units known, quantities sane, the date real and near."""
+    try:
+        return _validate(d)
+    except (KeyError, TypeError, AttributeError, ValueError):  # a broken draft: refuse it, never a 500
+        return "Order theek se nahi aaya. Dobara bolein."
+
+
+def _validate(d):
+    if not isinstance(d, dict) or not isinstance(d.get("lines"), list):
+        return "Order theek se nahi aaya. Dobara bolein."
     if d.get("party", {}).get("status") != "ok":
         return "Party not confirmed"
     if (d["party"].get("party") or {}).get("code") not in PARTIES_BY_CODE:
@@ -445,11 +466,12 @@ def validate_for_save(d):
     for ln in d["lines"]:
         if not ln.get("item") or ln.get("match") != "ok":
             return f"Item not confirmed: {ln.get('item_text')}"
-        if ln.get("qty") is None or ln.get("qty_alts") or float(ln["qty"]) <= 0:
-            return f"Quantity not confirmed: {ln['item']['name']}"
-        if ln["item"]["code"] not in ITEMS_BY_CODE:
+        q = _qty(ln.get("qty"))
+        if q is None or ln.get("qty_alts") or q <= 0:
+            return f"Quantity not confirmed: {ln['item'].get('name')}"
+        if ln["item"].get("code") not in ITEMS_BY_CODE:
             return "Unknown item code"
-        if float(ln["qty"]) > MAX_QTY:
+        if q > MAX_QTY:
             return f"Quantity too large: {ln['item']['name']}"
         if ln.get("unit") not in UNITS:
             return f"Unknown unit: {ln.get('unit')}"

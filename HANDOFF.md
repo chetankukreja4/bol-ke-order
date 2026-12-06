@@ -1,6 +1,6 @@
 # Handoff: Bol-ke-Order
 
-Last updated: 6 Dec 2026 (branch `docs/handoff-after-28`, built on `main` fb28207 = PR #28). Read this first if you are picking up the project.
+Last updated: 6 Dec 2026 (branch `fix/audit-bugs`, built on `main` 4d066e3 = PR #29). Read this first if you are picking up the project.
 
 ## 0. Start here (picking up on another account)
 
@@ -127,7 +127,7 @@ Pages (tabs `#order` (shown as **Home**), `#orders`, `#dispatch`, `#items`, `#pi
 | `scripts/demo.py`, `demo.cmd` | Finale offline demo: fresh `data/demo.db` with items, parties and 5 practice orders made through the API, checks, then the app on localhost:8000 (section 3a) |
 | `static/` | `index.html` (5 tabs), `app.js` (mic engines, voice, pages, teach dialog, offline queue, PIN prompt, imports), `style.css` (Codex look; light + dark). Bump `?v=` on the CSS/JS links when you change them |
 | `.github/workflows/tests.yml` | CI: pytest; then `docker compose up --build` with no keys, `/healthz`, main screen, "key not set", one typed order |
-| `tests/` | 409 tests (`test_demo_script`, `test_orders`, `test_import`, `test_pilot`, `test_bugfixes`, `test_tts`, `test_improvements`, `test_review_fixes`, `test_teach`, `test_template`, `test_junk_lines`, `test_real_calls` with `tests/fixtures/pipe_items.csv`, `test_review_pr9`, `test_review_round2`, `test_hinglish`, `test_noisy_calls` with `tests/fixtures/noisy_call_ansari.txt`, `test_learning`, `test_tanks` with `tests/fixtures/tank_items.csv` (122 of the Prakash / Vectus / Plasto names, no prices), a cut of a real pipe/pump list without prices). They never read `.env` (`BKO_NO_DOTENV=1`) |
+| `tests/` | 431 tests (`test_audit_fixes`, `test_demo_script`, `test_orders`, `test_import`, `test_pilot`, `test_bugfixes`, `test_tts`, `test_improvements`, `test_review_fixes`, `test_teach`, `test_template`, `test_junk_lines`, `test_real_calls` with `tests/fixtures/pipe_items.csv`, `test_review_pr9`, `test_review_round2`, `test_hinglish`, `test_noisy_calls` with `tests/fixtures/noisy_call_ansari.txt`, `test_learning`, `test_tanks` with `tests/fixtures/tank_items.csv` (122 of the Prakash / Vectus / Plasto names, no prices), a cut of a real pipe/pump list without prices). They never read `.env` (`BKO_NO_DOTENV=1`) |
 
 The server keeps no session state: the browser holds the draft order and sends it back with each answer.
 
@@ -151,6 +151,7 @@ Deploy: see `DEPLOY.md`. Needs a Dockerfile build, port 8000, HTTPS, a volume at
 Checked:
 - **Prakash / Vectus / Plasto lists** (29 Nov, owner's 4 Busy exports: 33 Prakash pipes, 92 Prakash fittings, 52 Vectus / Ganga tanks, 33 Plasto tanks; 210 items, nothing skipped, no two names the same after clean-up). 42 spoken orders on a scratch DB: sure when the order names one item ("paanch plasto tanki hazaar litre das layer", "ek ganga tank 500 litre", "paanch prakash elbow 110mm 6 kilo", "5 prakash pipe 4 inch isi 11 kg", "2 vectus tank ten x 1000 litre"); asks when the list has variants (Pn-4 / Pn-6, Silk / Free / Sticker, 6 layer / 34'' / 38'', five 3" pipes, five Vectus 500 litre models), and answers "6 kilo wala" / "sticker wala" pick one. Before the fix every tank order failed ("1000 litre" became 1000 litres of nothing). Browser (Playwright, scratch DB, 400 px): "＋ Aur items jodo" added 210 to the 20 samples (230), then a typed order gave the Pn question and the Plasto tank line; no console errors. Not checked with a real mic or real calls about tanks.
 - **Offline demo script** (6 Dec): `scripts/demo.py` built the demo data and served it on localhost (healthz, 5 orders, config with Sarvam + voice on, Pilot at 0); 2 tests. Not yet tried on the finale laptop or with a phone hotspot.
+- **6 Dec code audit**: 3 bugs proved by running them (a `NaN` quantity was saved and then every order list gave a 500; a new item import erased the words staff had taught; a broken draft gave a 500), 5 more found by reading. All fixed except the party import's missing "add" mode (see section 8). **431 tests pass** after the fixes. The browser change (IST today) was syntax-checked only, not clicked through.
 - **409 tests pass** on 6 Dec (after the demo script). Earlier: **408 tests pass** locally (399 + 1 skipped without the voice model; 29 Nov, tank lists) and in CI (pytest + compose on every PR; #9 to #17 green before merging; the learning commit has not been pushed, so CI has not run on it yet).
 - **Hinglish** (28 Nov): 80 real-style orders in Roman, Hindi script and mixed (62 right before the fixes, 80 after) and 22 held-out ones written after the fixes (all right).
 - **Noisy two-person call** (owner's 2m48s test call with background noise, through Sarvam on the owner's PC: HTTP 200 in about 9 s, 7 chunks): now 10 Amul Ghee, 12 Lux, 4 bag Atta, 30 Tata Salt, parso, party asked; before it had 500 bag Atta and 8 junk lines. Plus 18 made-up calls; of the 12 written as unseen checks, 7 were right on the first run (the 5 misses were fixed with general rules).
@@ -175,6 +176,8 @@ Not checked yet:
 - Real shop noise and accents; staff using it for a full day.
 
 ## 8. Known limits and next steps
+
+- **From the 6 Dec audit, not done:** the parties import has no "add" mode like items (`?add=1`), so a second Busy party file replaces the first: export all parties in one file. Ideas listed for after the finale: Busy voucher import (not only CSV), "pichhla wala hi bhej do" (repeat a party's last order), a loading sheet per vehicle, a report of words asked for but not on the list, a DB backup button, a one-page Pilot PDF, WhatsApp voice-note intake.
 
 - **Shop-day checklist (pilot):**
   1. Deploy (`DEPLOY.md`): `SARVAM_API_KEY` and `BKO_PIN` as secrets; volume at `/data`; start with a fresh `/data` (old test orders would count in the pilot numbers). Never set `BKO_DEMO` there.
@@ -226,7 +229,8 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
-| handoff after #28 (branch `docs/handoff-after-28`) | Section 0 state brought to `main` fb28207 after #28 (offline demo merged, 409 tests, CI green). Docs only |
+| audit fixes (branch `fix/audit-bugs`) | 6 Dec code audit. Save refuses a quantity that is not a real number (`NaN` was saved and broke `/api/orders`), and a broken draft is a 400, not a 500; a text quantity is stored as a number. An item import keeps the words staff taught (`db.replace_items` puts learned words back). Uploads never read more than the limit into memory. PIN tries are counted per phone behind a proxy (X-Forwarded-For only from a private peer) and old entries are dropped. "Aaj jaana" uses today's IST date, not the day the page opened (`app.js?v=23`). CSV cells starting with = + - @ are quoted so Excel never runs them. `tests/test_audit_fixes.py` (22 tests); `test_learning` fixture clears learned words before restoring items. 431 tests |
+| 4d066e3 (#29, branch `docs/handoff-after-28`) | Section 0 state brought to `main` fb28207 after #28 (offline demo merged, 409 tests, CI green). Docs only |
 | fb28207 (#28, branch `finale-demo`) | `scripts/demo.py` + `demo.cmd`: one-click offline demo for the finale (fresh `data/demo.db`, 230 items, 5 practice orders through the API, checks, app on localhost:8000, no PIN, Demo reset on). `tests/test_demo_script.py` (2 tests). Sections 0, 3a, 5, 6, 7 and README updated |
 | 3611c04 (#27, branch `docs/handoff-6dec`) | Section 0 brought to the 6 Dec state: `main` 5736445, no open PRs, all remote work branches merged, 407 tests; next steps are the finale list (RSVP by 8 Dec, offline demo, phone mic, shop day, backup recording); live link note no longer says "until 2 Dec". Docs only |
 | 5736445 (#26, branch `docs/finale-plan`) | Shortlisted for the 13 Dec finale; RSVP by 8 Dec. New section 3a (finale to-do, offline demo setup). Deck added in `docs/deck/`: `deck.html` + designed PDF (12 slides) + the plain-text PDF that was submitted, and why. Section 3: video and deck done. Docs only |

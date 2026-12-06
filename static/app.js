@@ -746,6 +746,8 @@ function initTheme() {
 
 // ------------------------------------------------------------------ misc
 const MODES = ['rickshaw', 'tempo', 'truck', 'auto', 'self pickup'];
+// Today's date in India (IST), from the phone's clock: YYYY-MM-DD.
+const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const orderSummary = (o) => o.lines.map((l) => `${esc(l.qty)} ${esc(l.unit)} ${esc(l.name)}`).join(', ');
 const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode ? ' · ' + esc(o.dispatch_mode) : ''}</span>`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
@@ -763,7 +765,7 @@ function renderOrders() {
   const box = $('orders');
   if (!state.orders) { box.innerHTML = empty('Orders load nahi hue (network?). Page dobara kholo.'); return; }
   const f = state.filter || 'all';
-  const today = state.cfg?.today || new Date().toISOString().slice(0, 10);
+  const today = istToday(); // today now, not the day the page was opened (a tab left open overnight)
   const rows = f === 'today' // waiting to go and due today (or already late), earliest first
     ? state.orders.filter((o) => o.status === 'confirmed' && o.delivery_date <= today).sort((a, b) => a.delivery_date.localeCompare(b.delivery_date) || a.id - b.id)
     : state.orders.filter((o) => f === 'all' || o.status === f);

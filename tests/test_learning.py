@@ -21,11 +21,11 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def sample_lists():
+    for r in db.list_learned():  # first: an item list now keeps its learned words
+        db.delete_learned(r["id"])
     db.replace_items([dict(i, aliases=list(i["aliases"])) for i in catalog.SAMPLE_ITEMS])
     catalog.replace_items(db.list_items())
     catalog.replace_parties([dict(p, aliases=list(p["aliases"])) for p in catalog.SAMPLE_PARTIES])
-    for r in db.list_learned():
-        db.delete_learned(r["id"])
     yield
     db.replace_items([dict(i, aliases=list(i["aliases"])) for i in catalog.SAMPLE_ITEMS])
     catalog.replace_items(db.list_items())

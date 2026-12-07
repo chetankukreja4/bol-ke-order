@@ -297,7 +297,9 @@ async def items_import(file: UploadFile = File(...), commit: int = 0, add: int =
     if done:
         db.replace_items(([dict(i, aliases=list(i["aliases"])) for i in catalog.CATALOG] if add else []) + items)
         catalog.replace_items(db.list_items())
-    return _import_reply(rows, items, skipped, done)
+    reply = _import_reply(rows, items, skipped, done)
+    reply["unknown_units"] = importer.unknown_units(rows)  # loaded as "piece"; shown in the preview
+    return reply
 
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

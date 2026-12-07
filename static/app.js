@@ -877,8 +877,11 @@ async function previewImport(kind, file, add = false) {
   }
   const skipped = p.skipped.length ? `<details><summary>${p.skipped.length} line(s) chhodi</summary><ul>${
     p.skipped.slice(0, 50).map((s) => `<li>${s.row ? `Line ${s.row}: ` : ''}${esc(s.name || '(khaali)')} — ${esc(s.reason)}</li>`).join('')}</ul></details>` : '';
+  const odd = Object.entries(p.unknown_units || {});
+  const units = odd.length ? `<div class="status bad">Ye unit app nahi jaanta, inhe 'piece' maana: ${
+    odd.slice(0, 10).map(([u, n]) => `${esc(u)} (${n})`).join(', ')}. Galat ho to file mein unit badal kar dobara daalein.</div>` : '';
   const names = p.sample.map((x) => `<li>${esc(x.name)}${x.unit ? ` <small>(${esc(x.unit)})</small>` : ''}</li>`).join('');
-  box.innerHTML = `<b>${p.count} ${add ? 'naye ' : ''}${IMPORT_LABEL[kind]} mile</b> <small>(${p.total_rows} lines mein se)</small>
+  box.innerHTML = `<b>${p.count} ${add ? 'naye ' : ''}${IMPORT_LABEL[kind]} mile</b> <small>(${p.total_rows} lines mein se)</small>${units}
     <ul>${names}</ul>${p.count > 10 ? `<small>…aur ${p.count - 10}</small>` : ''}${skipped}
     ${p.count ? `<div class="actions"><button class="btn btn-outline" id="impNo">Rehne do</button>
       <button class="btn" id="impYes">${add ? 'Haan, list mein jodo' : 'Haan, purani list hata kar ye daalein'}</button></div>` : '<div class="status bad">Is file mein kuch nahi mila.</div>'}`;

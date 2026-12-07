@@ -1,6 +1,6 @@
 # Handoff: Bol-ke-Order
 
-Last updated: 7 Dec 2026 (branch `docs/handoff-after-31`, built on `main` 6587bd2 = PR #31). Read this first if you are picking up the project.
+Last updated: 7 Dec 2026 (branch `docs/finale-round3`, built on `main` 9a54eed = PR #32). Read this first if you are picking up the project.
 
 ## 0. Start here (picking up on another account)
 
@@ -66,6 +66,18 @@ To do before 13 Dec, in this order:
 3. **Phone mic and a noisy room**: not tested yet (section 7). Test on the phone in a loud place before the finale.
 4. **A real shop day** (section 8 checklist) to get real numbers from the Pilot tab: the deck had targets only.
 5. **Demo script + a backup screen recording** in case something fails on stage.
+
+**Round 3 (organisers' Discord posts, read 7 Dec).** Round 3 "picks up where Round 2 left off": keep building on the Round 2 prototype and turn it into a **finished product**. The finale day is itself a hackathon: check-in from 7:30 am, **ends 8:00 pm**, Scaler's new campus (map link in the post). Each team gets a check-in slot and more details after all RSVPs are in. Breakfast, lunch and snacks are provided; **travel and stay are not** (owner to plan). Finalists get 12 months of Wispr Flow Pro, Emergent AI credits, time with 30+ mentors, merch, and a chance at interviews (Wispr, Scaler) and a sponsored Singapore trip; prize pool ₹30 lakh.
+
+Jury (8): Pratik Poddar (Nexus Ventures), Chandra Ranganathan (MoneyControl), Dhruv Jain (PeakXV), Gajendra Jangid (Cars24), Kaushik Srinivasan (Together Fund), Suhas Motwani (The Product Folks), Kiran Bangalore (Microsoft), Amar Srivastava (Scaler). Mostly investors and founders, so the pitch needs real usage numbers (Pilot tab), who pays and how much (the owner said about ₹2,000 a year), cost per order, and how it reaches the next shops, not only the tech.
+
+What "finished product" can mean on the build day (ideas from the 6 Dec audit, most useful first; every one keeps the never-guess rule):
+1. **Order straight into Busy** (Busy's own voucher import, not only our CSV): the core pain is typing the order again. Before the day, find out on the owner's Busy what it can import (Excel / XML sale orders) and keep a sample file.
+2. **"Pichhla wala hi bhej do"**: repeat a party's last order, read back, "haan pakka".
+3. **Loading sheet per vehicle** and a **"not on the list" report** (words customers asked for that matched no item).
+4. **A pilot host with a disk** (orders kept across restarts), so it is a product the shop uses, not only a demo.
+5. **One-page Pilot report** for the jury.
+Bring to the day: the real shop-day numbers, a Busy sample import file, `demo.cmd` tested on the laptop, a phone hotspot, and the backup recording.
 
 ## 4. How it works
 
@@ -230,7 +242,8 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
-| handoff after #31 (branch `docs/handoff-after-31`) | Section 0 brought to `main` 6587bd2 (7 Dec): #30 audit fixes and #31 "Aur parties jodo" merged, 433 tests, Render not yet redeployed (still v22). Docs only |
+| finale round 3 (branch `docs/finale-round3`) | Section 3a: Round 3 facts from the organisers' posts (finale is a build day until 8 pm, finished product, travel and stay not provided, perks, jury of mostly investors), what to pitch, and a build-day list (Busy import, repeat order, loading sheet, not-on-list report, pilot host, Pilot one-pager). Docs only |
+| 9a54eed (#32, branch `docs/handoff-after-31`) | Section 0 brought to `main` 6587bd2 (7 Dec): #30 audit fixes and #31 "Aur parties jodo" merged, 433 tests, Render not yet redeployed (still v22). Docs only |
 | 6587bd2 (#31, branch `parties-add`) | Parties import gets the items' "add" mode: `POST /api/parties/import?add=1` keeps the current parties and adds the file's new ones (a name already there is skipped); Items tab button "＋ Aur parties jodo (purani list rahegi)" (`app.js?v=24`). 2 tests (433). Checked in the browser on a scratch DB (demo script): preview showed 1 new + 1 skipped, "Haan, list mein jodo" gave 7 old + Aurora Traders, no console errors; "Aaj jaana" showed only the order due today (the #30 IST fix). `E:\scaler\.claude\launch.json` `bko-verify` now runs `scripts/demo.py` on port 8010 with a scratch DB |
 | 33d5560 (#30, branch `fix/audit-bugs`) | 6 Dec code audit. Save refuses a quantity that is not a real number (`NaN` was saved and broke `/api/orders`), and a broken draft is a 400, not a 500; a text quantity is stored as a number. An item import keeps the words staff taught (`db.replace_items` puts learned words back). Uploads never read more than the limit into memory. PIN tries are counted per phone behind a proxy (X-Forwarded-For only from a private peer) and old entries are dropped. "Aaj jaana" uses today's IST date, not the day the page opened (`app.js?v=23`). CSV cells starting with = + - @ are quoted so Excel never runs them. `tests/test_audit_fixes.py` (22 tests); `test_learning` fixture clears learned words before restoring items. 431 tests |
 | 4d066e3 (#29, branch `docs/handoff-after-28`) | Section 0 state brought to `main` fb28207 after #28 (offline demo merged, 409 tests, CI green). Docs only |

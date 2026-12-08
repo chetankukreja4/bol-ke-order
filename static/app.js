@@ -460,7 +460,11 @@ function renderConfirm(speakIt) {
     requestAnimationFrame(() => qb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   } else qb.classList.add('hidden');
   const notes = [d.repeat_note, d.dup_note].filter(Boolean);
-  $('cfNotes').innerHTML = notes.map((n) => `<div>⚠ ${esc(n)}</div>`).join('');
+  const side = d.dup_of ? `<div class="dup-side"><div><b>Pehle wala #${esc(d.dup_of.id)}</b> <small>${esc(String(d.dup_of.created_at).slice(11, 16))} baje</small>
+      <ul>${d.dup_of.lines.map((l) => `<li>${esc(l.qty)} ${esc(l.unit)} ${esc(l.name)}</li>`).join('')}</ul></div>
+    <div><b>Ye naya</b><ul>${d.lines.map((l) => `<li>${esc(l.qty ?? '?')} ${esc(l.unit || '')} ${esc(l.item ? l.item.name : l.item_text)}</li>`).join('')}</ul></div></div>
+    <small>Alag order hai to "haan pakka" se save karein; wahi hai to ← Peeche.</small>` : '';
+  $('cfNotes').innerHTML = notes.map((n) => `<div>⚠ ${esc(n)}</div>`).join('') + side;
   $('cfNotes').classList.toggle('hidden', !notes.length);
   $('cfSay').textContent = `🔊 ${d.say}`;
   $('cfConfirm').disabled = !d.ready;
@@ -521,8 +525,8 @@ function renderDone(viewOnly) {
   $('dnTitle').textContent = viewOnly ? `Parchi #${o.id}` : '✔ Order save ho gaya';
   $('dnNew').textContent = viewOnly ? '← Orders par wapas' : '+ Naya order';
   $('dnNew').onclick = viewOnly ? () => show('orders') : () => { state.draft = null; state.blob = null; state.startedAt = null; show('order'); };
-  const part = o.part_sent; // part of it went: show what went and what is left
-  const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}${part ? `<br><small>${esc(l.sent)} gaya · <b>${esc(l.left)} baaki</b></small>` : ''}</td></tr>`).join('');
+  const part = o.part_sent || o.short_closed_at; // part of it went: show what went and what is left
+  const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}${part ? `<br><small>${esc(l.sent)} gaya · <b>${esc(l.left)} ${o.short_closed_at ? 'nahi gaya' : 'baaki'}</b></small>` : ''}</td></tr>`).join('');
     const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const gone = o.status === 'cancelled' ? '<div class="void">CANCELLED · ye maal mat bhejo</div>' : '';
   const practice = o.stats?.test ? '<div class="void practice">PRACTICE ORDER · asli nahi</div>' : '';
@@ -537,6 +541,13 @@ function renderDone(viewOnly) {
   $('dnEdit').classList.toggle('hidden', !open);
   $('dnCancel').classList.toggle('hidden', !open);
   $('dnFix').classList.toggle('hidden', !open);
+  $('dnClose').classList.toggle('hidden', !o.part_sent);
+  $('dnClose').onclick = async () => {
+    const left = o.lines.filter((l) => l.left > 0).map((l) => `${l.left} ${l.unit} ${l.name}`).join(', ');
+    if (!window.confirm(`Order #${o.id}: ${left} nahi jaayega. Order band karein? Ye wapas nahi hoga.`)) return;
+    try { state.order = await post(`/api/orders/${o.id}/close`, {}); toast(`Order #${o.id} band: baaki nahi gaya`); renderDone(true); loadOrders(); }
+    catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
+  };
   document.querySelector('#screen-done details.more').open = !!o.wrong_reason;
   $('dnTitle').textContent = o.status === 'cancelled' ? `Parchi #${o.id} · cancelled` : $('dnTitle').textContent;
   $('dnWa').onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(parchiText(o))}`, '_blank', 'noopener');
@@ -686,11 +697,11 @@ async function loadPilot() {
   const tile = (big, label) => `<div class="stat"><b>${big}</b><span>${label}</span></div>`;
   $('pilotTiles').innerHTML = [
     tile(`${p.today} / ${p.orders}`, 'Orders (aaj / kul)'),
-    tile(fmtSec(p.median_seconds), 'App: order shuru se pakka (median)'),
+    tile(fmtSec(p.median_seconds), `App: order shuru se pakka (median, ${p.n_timed ?? 0} order)`),
     tile(fmtSec(p.baseline_median), 'Pehle: parchi + Busy (median)'),
-    tile(fmtPct(p.pct_right_after_save), `Galti report nahi hui (${p.orders} mein se; "Galat nikla" se ginti)`),
+    tile(fmtPct(p.pct_right_after_save), `Galti report nahi hui (${p.n_not_reported_wrong ?? 0} / ${p.orders}; "Galat nikla" se ginti)`),
     tile(p.scorecard?.checked ? `${p.scorecard.checked_right} / ${p.scorecard.checked}` : '–', `Check karke sahi nikle${p.scorecard?.checked ? ` (${fmtPct(p.scorecard.pct_right_of_checked)}); ${p.scorecard.unchecked} check nahi hue` : ' (parchi par "Sahi tha" / "Galat nikla")'}`),
-    tile(fmtPct(p.pct_no_questions), 'Bina sawaal ke pakke'),
+    tile(fmtPct(p.pct_no_questions), `Bina sawaal ke pakke (${p.n_no_questions ?? 0} / ${p.n_with_stats ?? 0})`),
     tile(p.corrections_per_order ?? '–', 'Sudhaar per order'),
   ].join('');
   const src = Object.entries(p.by_source).map(([k, v]) => `${esc(k)} ${v}`).join(' · ') || '–';
@@ -724,9 +735,10 @@ async function loadReports() {
   $('rpLoadCsv').href = `/api/reports/loading.csv?${q}`;
   $('rpLateCsv').href = `/api/reports/late.csv?${q}`;
   $('rpDemandCsv').href = `/api/reports/demand.csv?${dq}`;
-  let L, D, M;
+  let L, D, M, B;
   try {
-    [L, D, M] = await Promise.all([api(`/api/reports/loading?${q}`), api(`/api/reports/demand?${dq}`), api('/api/reports/missed')]);
+    [L, D, M, B] = await Promise.all([api(`/api/reports/loading?${q}`), api(`/api/reports/demand?${dq}`), api('/api/reports/missed'),
+      api(`/api/reports/busy?${q}`)]);
   } catch (e) { $('rpLoading').innerHTML = empty(e.network ? 'Network nahi hai. Dobara kholo.' : e.message); return; }
   $('rpLoadCount').textContent = L.orders.length ? `${L.orders.length} order` : '';
   $('rpLoading').innerHTML = L.items.length ? L.items.map((r) => `<div class="load-item">
@@ -743,6 +755,7 @@ async function loadReports() {
       <small>${o.lines.map((l) => `${esc(l.left)} ${esc(l.unit)} ${esc(l.name)} baaki (${esc(l.sent)}/${esc(l.qty)} gaya)`).join(', ')}</small>
       <small class="muted">Pehla maal ${esc(shortDate(o.first_sent))} ko gaya${o.days_waiting ? ` · ${esc(o.days_waiting)} din se baaki` : ''}</small></div></div>`).join('')
     : empty('Kisi party ka adha maal baaki nahi.');
+  renderBusy(B);
   const g = L.dispatched.vehicles;
   $('rpGone').innerHTML = g.length ? g.map((v) => `<div class="gaadi"><b>${esc(v.mode)}</b> · ${v.orders.length} order (${v.orders.map((o) => `#${esc(o.id)} ${esc(o.party)}`).join(', ')})
       <ul>${v.items.map((r) => `<li>${esc(fmtQty(r.total))} ${esc(r.unit)} ${esc(r.name)}</li>`).join('')}</ul></div>`).join('')
@@ -756,8 +769,26 @@ async function loadReports() {
   $('rpMissCount').textContent = open.length || '';
   $('rpMissed').innerHTML = M.words.length ? M.words.slice(0, 40).map((m) => `<div class="row-card static"><div class="rc-main">
       <b>"${esc(m.words)}"</b><small>${esc(m.times)} baar · aakhri ${esc(String(m.last_at).slice(0, 10))}</small></div>
+      ${m.suggest ? `<small class="muted">Shayad: ${esc(m.suggest.name)} (${esc(m.suggest.code)})</small>` : ''}</div>
       ${m.taught_code ? `<span class="badge dispatched">jod diya: ${esc(m.taught_code)}</span>` : '<span class="badge confirmed">baaki</span>'}</div>`).join('')
     : empty('Abhi tak sab naam pehchaane gaye.');
+}
+function renderBusy(B) {
+  const card = (o, tick) => `<div class="row-card static"><div class="rc-main"><b>#${esc(o.id)} ${esc(o.party)}</b><small>${orderSummary(o)}</small>
+      ${o.why ? `<small class="late-days">${esc(o.why)}</small>` : ''}</div>${tick ? `<button class="btn btn-outline btn-xs" data-busy="${esc(o.id)}">✔ Busy mein ho gaya</button>` : ''}</div>`;
+  $('rpBusyCount').textContent = B.fix.length ? `${B.fix.length} badlo` : '';
+  $('rpBusy').innerHTML = `<p><b>${B.orders}</b> order · <b>${B.exported}</b> CSV mein gaye · <b>${B.entered}</b> Busy mein daale</p>
+    ${B.fix.length ? `<h4>Busy mein bhi badlo</h4><div class="list">${B.fix.map((o) => card(o, false)).join('')}</div>` : ''}
+    ${B.waiting.length ? `<h4>CSV mein gaye, Busy mein tick baaki (${B.waiting.length}) <button class="btn btn-outline btn-xs" id="busyAll">✔ Sab ho gaye</button></h4>
+      <div class="list">${B.waiting.map((o) => card(o, true)).join('')}</div>` : ''}
+    ${B.not_exported.length ? `<h4>Abhi kisi CSV mein nahi (${B.not_exported.length})</h4><div class="list">${B.not_exported.slice(0, 30).map((o) => card(o, true)).join('')}</div>` : ''}
+    ${!B.fix.length && !B.waiting.length && !B.not_exported.length ? empty('Sab orders Busy mein hain.') : ''}`;
+  const mark = async (ids) => {
+    try { await post('/api/busy/entered', { ids, entered: true }); toast(`${ids.length} order Busy mein mark hue`); loadReports(); }
+    catch (e) { toast(e.network ? 'Network nahi hai' : e.message, 4000); }
+  };
+  $('rpBusy').querySelectorAll('[data-busy]').forEach((b) => b.onclick = () => mark([Number(b.dataset.busy)]));
+  if ($('busyAll')) $('busyAll').onclick = () => mark(B.waiting.map((o) => o.id));
 }
 function initReports() {
   $('rpDay').onchange = loadReports;
@@ -772,6 +803,17 @@ function initReports() {
     setTimeout(() => document.body.classList.remove('print-loading'), 500);
   };
   $('pilotPrint').onclick = () => window.print();
+  $('restoreGo').onclick = async () => {
+    const f = $('restoreFile').files[0];
+    if (!f) return toast('Pehle backup (.db) file chunein');
+    if ($('restoreConfirm').value.trim() !== 'RESTORE') return toast('Pakka karne ke liye RESTORE likhein');
+    const fd = new FormData(); fd.append('file', f, f.name); fd.append('confirm', 'RESTORE');
+    try {
+      const r = await api('/api/restore', { method: 'POST', body: fd });
+      toast(`Backup wapas aa gaya: ${r.orders} order`, 5000);
+      setTimeout(() => location.reload(), 1200);
+    } catch (e) { toast(e.network ? 'Network nahi hai' : e.message, 5000); }
+  };
   $('ordSearch').oninput = () => renderOrders();
 }
 
@@ -857,7 +899,7 @@ const MODES = ['rickshaw', 'tempo', 'truck', 'auto', 'self pickup'];
 // Today's date in India (IST), from the phone's clock: YYYY-MM-DD.
 const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const orderSummary = (o) => o.lines.map((l) => `${esc(l.qty)} ${esc(l.unit)} ${esc(l.name)}${o.part_sent && l.sent ? ` (${esc(l.sent)} gaya, ${esc(l.left)} baaki)` : ''}`).join(', ');
-const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode && o.status !== 'confirmed' ? ' · ' + esc(o.dispatch_mode) : ''}</span>${o.part_sent ? ' <span class="badge partial">thoda gaya</span>' : ''}${o.stats?.test ? ' <span class="badge practice">practice</span>' : ''}`;
+const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode && o.status !== 'confirmed' ? ' · ' + esc(o.dispatch_mode) : ''}</span>${o.part_sent ? ' <span class="badge partial">thoda gaya</span>' : ''}${o.short_closed_at ? ' <span class="badge partial">baaki nahi gaya</span>' : ''}${o.stats?.test ? ' <span class="badge practice">practice</span>' : ''}`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 
 async function loadOrders() {

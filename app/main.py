@@ -33,9 +33,10 @@ def _load_dotenv(path=os.path.join(os.path.dirname(__file__), "..", ".env")):
 
 _load_dotenv()
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from pydantic import BaseModel
 
 from . import db, stt
@@ -422,6 +423,7 @@ def _with_dup_note(draft, say=False):
     the same order came twice (a call and a WhatsApp note). Staff decide; the
     order can still be saved."""
     draft["dup_note"] = None
+    draft["dup_of"] = None
     p = draft.get("party") or {}
     codes = {ln["item"]["code"] for ln in draft.get("lines", []) if ln.get("item")}
     if p.get("status") != "ok" or not codes:
@@ -437,6 +439,8 @@ def _with_dup_note(draft, say=False):
             at = str(o["created_at"])[11:16]
             draft["dup_note"] = (f"Dhyaan dein: {o['party']} ka order #{o['id']} ({at} baje) mein bhi "
                                  f"{', '.join(same[:3])} hai. Wahi order dobara to nahi?")
+            draft["dup_of"] = {"id": o["id"], "party": o["party"], "created_at": o["created_at"],
+                               "status": o["status"], "lines": o["lines"]}  # shown next to the new one
             if say:
                 draft["say"] = f"{draft['dup_note']} {draft['say']}"
             break
@@ -682,7 +686,89 @@ def report_demand(days: int = 7, day: str | None = None, practice: int = 0):
 
 @app.get("/api/reports/missed")
 def report_missed():
-    return {"words": db.list_missed()}
+    """Words the app did not know, with the nearest item on the list when there is
+    one (a hint for staff, never used by itself)."""
+    from .matcher import match_item
+    out = []
+    for m in db.list_missed():
+        if not m["taught_code"]:
+            r = match_item(m["words"])
+            # only a real near match: an "unknown" word's options are too far to suggest
+            near = r.get("item") or ((r.get("options") or [None])[0] if r["status"] == "unsure" else None)
+            m["suggest"] = {"code": near["code"], "name": near["name"]} if near else None
+        out.append(m)
+    return {"words": out}
+
+
+@app.get("/api/reports/busy")
+def report_busy(days: int = 30, day: str | None = None, practice: int = 0):
+    if not 1 <= days <= 366:
+        raise HTTPException(400, "days 1 se 366 tak")
+    return reports.busy(db.list_orders(100000), _report_day(day), days, bool(practice))
+
+
+class BusyIn(BaseModel):
+    ids: list[int]
+    entered: bool = True
+
+
+@app.post("/api/busy/entered")
+def busy_entered(body: BusyIn):
+    """Staff tick: these orders are typed into Busy now (or untick a mistake)."""
+    if not body.ids or len(body.ids) > 1000:
+        raise HTTPException(400, "1 se 1000 order")
+    return {"changed": db.mark_busy_entered(body.ids, body.entered)}
+
+
+@app.post("/api/orders/{order_id}/close")
+def order_close(order_id: int):
+    """Part of the maal went and the rest will not go: close the order."""
+    o = db.get_order(order_id)
+    if not o:
+        raise HTTPException(404, "Order not found")
+    if not o["part_sent"]:
+        raise HTTPException(409, f"Order {order_id} mein kuch adha nahi gaya: poora bhejein ya cancel karein")
+    done = db.close_short(order_id)
+    if done is None:
+        raise HTTPException(409, f"Order {order_id} abhi kisi aur ne badla")
+    return done
+
+
+@app.get("/api/backup")
+def backup():
+    """The whole database as one file: keep it on a pen drive or in Drive. Restoring it
+    on another computer brings back orders, items, parties and learned words."""
+    from .parser import today as _today
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    db.backup_to(path)
+    return FileResponse(path, media_type="application/octet-stream",
+                        filename=f"bol-ke-order-backup-{_today().isoformat()}.db",
+                        background=BackgroundTask(os.remove, path))
+
+
+@app.post("/api/restore")
+async def restore(file: UploadFile = File(...), confirm: str = Form("")):
+    if confirm.strip() != "RESTORE":
+        raise HTTPException(400, "Pakka karne ke liye RESTORE likhein")
+    data = await file.read(MAX_RESTORE + 1)
+    if len(data) > MAX_RESTORE:
+        raise HTTPException(400, "Backup 200 MB se bada hai")
+    fd, path = tempfile.mkstemp(suffix=".db")
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    try:
+        kept = db.restore_from(path)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        os.remove(path)
+    catalog.replace_items(db.list_items())
+    catalog.replace_parties(db.list_parties())
+    return {"restored": True, "orders": len(db.list_orders(100000)), "old_copy": os.path.basename(kept)}
+
+
+MAX_RESTORE = 200 * 1024 * 1024
 
 
 def _csv_reply(header, rows, name):
@@ -768,15 +854,19 @@ def order_csv(order_id: int):
 
 
 @app.get("/api/orders.csv")
-def all_csv(day: str | None = None):
+def all_csv(day: str | None = None, mark: int = 0):
     """Review sheet of the latest orders, or with ?day=today (or YYYY-MM-DD) every
-    order saved that day, for entering into Busy in one go."""
+    order saved that day, for entering into Busy in one go. mark=1 (the Orders page
+    button) notes that these orders went into a Busy CSV, for the Busy report."""
     if day:
         from .parser import today as _today
         d = _today().isoformat() if day == "today" else day
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
             raise HTTPException(400, "day must be today or YYYY-MM-DD")
-        return StreamingResponse(_csv(db.orders_on_day(d)), media_type="text/csv",
+        rows = db.orders_on_day(d)
+        if mark:
+            db.mark_busy_exported([o["id"] for o in rows if not o.get("busy_exported_at")])
+        return StreamingResponse(_csv(rows), media_type="text/csv",
                                  headers={"Content-Disposition": f'attachment; filename="busy-orders-{d}.csv"'})
     return StreamingResponse(_csv(db.list_orders(500)), media_type="text/csv",
                              headers={"Content-Disposition": 'attachment; filename="orders-review.csv"'})

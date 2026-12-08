@@ -15,7 +15,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=24">
+<link rel="stylesheet" href="/static/style.css?v=25">
 </head>
 <body>
 <header class="top no-print">
@@ -166,6 +166,7 @@
           <button id="dnEdit" class="btn btn-outline">✎ Badlo</button>
           <button id="dnCancel" class="btn btn-danger">✗ Cancel karo</button>
         </div>
+        <button id="dnClose" class="btn btn-outline full hidden">⏹ Baaki maal nahi jaayega (order band karo)</button>
         <div id="dnWrong" class="wrong"></div>
       </details>
     </section>
@@ -177,7 +178,7 @@
   <div class="page-h">
     <div><h2>Orders</h2><p class="page-lead">Parchi dekhne ya print karne ke liye order kholo.</p></div>
     <div class="head-actions">
-      <a class="btn" href="/api/orders.csv?day=today">⬇ Aaj ki Busy CSV</a>
+      <a class="btn" href="/api/orders.csv?day=today&amp;mark=1">⬇ Aaj ki Busy CSV</a>
       <a class="btn btn-outline" href="/api/orders.csv">⬇ Review sheet</a>
     </div>
   </div>
@@ -286,6 +287,11 @@
     </section>
   </div>
   <section class="card">
+    <div class="card-h"><h3>Busy mein entry <span class="count" id="rpBusyCount"></span></h3></div>
+    <p class="sub">Pichle 30 din ke orders: kaunse "Aaj ki Busy CSV" mein gaye, kaunse Busy mein daal diye ("✔ Busy mein ho gaya" dabayein), aur kaunse baad mein app mein badle ya cancel hue.</p>
+    <div id="rpBusy"></div>
+  </section>
+  <section class="card">
     <h3>Is din kya gaya (gaadi-wise)</h3>
     <div id="rpGone"></div>
   </section>
@@ -328,6 +334,16 @@
       <p class="fine">Deck mein app ke time ke saath Busy mein CSV daalne ka time bhi jodein, taaki dono ek jaisa naapein.</p>
     </section>
   </div>
+  <section class="card">
+    <h3>Data ka backup</h3>
+    <p class="sub">Saare orders, items, parties aur seekhe naam ek file mein. Roz ek baar download karke pen drive ya Drive mein rakhein. Dusre computer par "Backup wapas laao" se sab wapas aa jaata hai.</p>
+    <div class="row"><a class="btn" href="/api/backup">⬇ Backup download</a></div>
+    <details class="samples-box">
+      <summary>Backup wapas laao</summary>
+      <p class="fine">Abhi ka saara data is file se badal jaayega (abhi wala ek copy mein rakha jaata hai). Pakka karne ke liye RESTORE likhein.</p>
+      <div class="row"><input id="restoreFile" type="file" accept=".db"><input id="restoreConfirm" placeholder="RESTORE" autocomplete="off"><button id="restoreGo" class="btn btn-danger">Wapas laao</button></div>
+    </details>
+  </section>
   <section id="demoCard" class="card hidden">
     <h3>Demo reset</h3>
     <p class="sub">Video se pehle saare orders hata kar sample items aur parties wapas laata hai. Asli shop data ke saath kabhi na chalayein. Pakka karne ke liye RESET likhein.</p>
@@ -367,6 +383,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=28"></script>
+<script src="/static/app.js?v=29"></script>
 </body>
 </html>

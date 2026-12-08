@@ -87,6 +87,11 @@ def summary(orders, baseline):
         "avg_seconds": round(sum(times) / len(times), 1) if times else None,
         "pct_no_questions": _pct(sum(1 for o in with_stats if not o["stats"].get("questions")), len(with_stats)),
         "pct_right_after_save": _pct(sum(1 for o in real if not o.get("wrong_reason")), len(real)),
+        # the counts behind each % (a % alone hides how few orders it is)
+        "n_no_questions": sum(1 for o in with_stats if not o["stats"].get("questions")),
+        "n_with_stats": len(with_stats),
+        "n_not_reported_wrong": sum(1 for o in real if not o.get("wrong_reason")),
+        "n_timed": len(times),
         "corrections_per_order": round(corrections / len(with_stats), 2) if with_stats else None,
         "by_source": by_source,
         "wrong_by_reason": wrong,

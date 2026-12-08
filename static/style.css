@@ -457,3 +457,9 @@ body:has(#screen-confirm.active) .toast { bottom: calc(140px + env(safe-area-ins
   body.print-loading #screen-reports > :not(.print-me), body.print-loading #screen-reports .page-h { display: none !important; }
   .load-item { break-inside: avoid; }
 }
+
+/* partial dispatch (8 Dec) */
+.badge.partial { background: var(--q-bg); border-color: var(--q-line); }
+.part-form { margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.part-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; font-size: 14px; }
+.part-line input { width: 90px; }

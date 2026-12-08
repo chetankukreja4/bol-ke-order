@@ -38,6 +38,14 @@ CREATE TABLE IF NOT EXISTS parties (
     pos INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS dispatches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    mode TEXT NOT NULL,           -- rickshaw | tempo | truck
+    day TEXT NOT NULL,            -- YYYY-MM-DD it went
+    at TEXT NOT NULL,
+    lines TEXT NOT NULL           -- JSON list of {code, name, unit, qty} that went this time
+);
 CREATE TABLE IF NOT EXISTS missed (
     words TEXT PRIMARY KEY,       -- an item name said in an order that matched nothing sure on the list
     times INTEGER NOT NULL,
@@ -59,7 +67,8 @@ CREATE TABLE IF NOT EXISTS learned (
 NEW_ORDER_COLUMNS = [("stats", "TEXT"), ("seconds_to_confirm", "REAL"),
                      ("wrong_reason", "TEXT"), ("wrong_at", "TEXT"),
                      ("draft_id", "TEXT"), ("edited_at", "TEXT"), ("cancelled_at", "TEXT"),
-                     ("checked", "TEXT"), ("checked_at", "TEXT")]  # one draft = one order, even if Confirm is tapped twice
+                     ("checked", "TEXT"), ("checked_at", "TEXT"),
+                     ("sent", "TEXT")]  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
 
 
 def _conn():
@@ -74,12 +83,27 @@ def _conn():
     return c
 
 
+def _num(v):
+    return int(v) if float(v).is_integer() else round(float(v), 3)
+
+
+def _sent(r, qtys):
+    """How much of each line has gone. An order dispatched before partial dispatch
+    existed (no `sent`) went whole."""
+    if r["status"] == "dispatched" and not r["sent"]:
+        return list(qtys)
+    sent = json.loads(r["sent"]) if r["sent"] else []
+    return [sent[k] if k < len(sent) else 0 for k in range(len(qtys))]
+
+
 def _row(r):
     items, qtys, units = json.loads(r["items"]), json.loads(r["quantities"]), json.loads(r["units"])
+    sent = _sent(r, qtys)
     return {
         "id": r["id"], "party": r["party"], "party_code": r["party_code"],
-        "lines": [{"code": i["code"], "name": i["name"], "qty": q, "unit": u}
-                  for i, q, u in zip(items, qtys, units)],
+        "lines": [{"code": i["code"], "name": i["name"], "qty": q, "unit": u, "sent": _num(s), "left": _num(max(q - s, 0))}
+                  for i, q, u, s in zip(items, qtys, units, sent)],
+        "part_sent": r["status"] == "confirmed" and any(s > 0 for s in sent),
         "delivery_date": r["delivery_date"], "status": r["status"],
         "dispatch_mode": r["dispatch_mode"], "dispatch_date": r["dispatch_date"],
         "heard_text": r["heard_text"], "created_at": r["created_at"],
@@ -128,7 +152,12 @@ def save_order(draft):
 def get_order(order_id, c=None):
     conn = c or _conn()
     r = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
-    return _row(r) if r else None
+    if not r:
+        return None
+    o = _row(r)
+    o["dispatches"] = [{"mode": d["mode"], "day": d["day"], "at": d["at"], "lines": json.loads(d["lines"])}
+                       for d in conn.execute("SELECT * FROM dispatches WHERE order_id=? ORDER BY id", (order_id,))]
+    return o
 
 
 def list_orders(limit=50):
@@ -151,11 +180,75 @@ def open_orders(party_code):
             "SELECT * FROM orders WHERE party_code=? AND status='confirmed' ORDER BY id DESC", (party_code,))]
 
 
-def mark_dispatched(order_id, mode):
+class NotSent(ValueError):
+    """A partial dispatch that cannot go: the message is shown to staff."""
+
+
+def mark_dispatched(order_id, mode, qtys=None):
+    """Send the whole rest of the order (qtys None) or part of it: qtys has, for each
+    line, how much goes now. When nothing is left the order is dispatched; until then
+    it stays pending with what went recorded. None: another phone dispatched or
+    cancelled it first (the update only happens if nothing changed since it was read)."""
     with _conn() as c:
-        n = c.execute("UPDATE orders SET status='dispatched', dispatch_mode=?, dispatch_date=? WHERE id=?"
-                      " AND status='confirmed'", (mode, today().isoformat(), order_id)).rowcount
-        return get_order(order_id, c) if n else None  # None: another phone dispatched or cancelled it first
+        r = c.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
+        if not r or r["status"] != "confirmed":
+            return None
+        o = _row(r)
+        left = [ln["left"] for ln in o["lines"]]
+        if qtys is None:
+            now = left
+        else:
+            if len(qtys) != len(left):
+                raise NotSent("Har line ki maatra bhejein")
+            now = []
+            for ln, q, lft in zip(o["lines"], qtys, left):
+                try:
+                    q = float(q or 0)
+                except (TypeError, ValueError):
+                    raise NotSent(f"{ln['name']}: maatra number honi chahiye")
+                if q != q or q < 0 or q > lft + 1e-9:  # NaN, minus, or more than is left
+                    raise NotSent(f"{ln['name']}: {_num(lft)} {ln['unit']} hi baaki hai")
+                now.append(_num(q))
+            if not any(now):
+                raise NotSent("Kuch to bhejein: sab maatra 0 hai")
+        sent = [_num(ln["sent"] + q) for ln, q in zip(o["lines"], now)]
+        done = all(s >= ln["qty"] - 1e-9 for s, ln in zip(sent, o["lines"]))
+        day = today().isoformat()
+        n = c.execute("UPDATE orders SET sent=?, status=?, dispatch_mode=?, dispatch_date=? WHERE id=?"
+                      " AND status='confirmed' AND IFNULL(sent, '')=?",
+                      (json.dumps(sent), "dispatched" if done else "confirmed", mode, day, order_id,
+                       r["sent"] or "")).rowcount
+        if not n:
+            return None
+        c.execute("INSERT INTO dispatches (order_id, mode, day, at, lines) VALUES (?,?,?,?,?)",
+                  (order_id, mode, day, datetime.now(IST).isoformat(timespec="seconds"),
+                   json.dumps([{"code": ln["code"], "name": ln["name"], "unit": ln["unit"], "qty": q}
+                               for ln, q in zip(o["lines"], now) if q])))
+        return get_order(order_id, c)
+
+
+def first_dispatch_days():
+    with _conn() as c:
+        return {r["order_id"]: r["day"] for r in c.execute("SELECT order_id, MIN(day) AS day FROM dispatches GROUP BY order_id")}
+
+
+def dispatches_on(day):
+    """Every dispatch (whole or part) on that day, with its order's party and stats.
+    Orders dispatched before the history table existed come from the order itself."""
+    with _conn() as c:
+        rows = [{"order_id": d["order_id"], "mode": d["mode"], "lines": json.loads(d["lines"]),
+                 "party": d["party"], "stats": json.loads(d["stats"]) if d["stats"] else None,
+                 "status": d["status"], "delivery_date": d["delivery_date"]}
+                for d in c.execute("SELECT d.*, o.party, o.stats, o.status, o.delivery_date FROM dispatches d "
+                                   "JOIN orders o ON o.id=d.order_id WHERE d.day=? ORDER BY d.id", (day,))]
+        have = {r["order_id"] for r in rows}
+        for r in c.execute("SELECT * FROM orders WHERE status='dispatched' AND dispatch_date=?", (day,)):
+            if r["id"] not in have:
+                o = _row(r)
+                rows.append({"order_id": o["id"], "mode": o["dispatch_mode"] or "-", "party": o["party"],
+                             "stats": o["stats"], "status": o["status"], "delivery_date": o["delivery_date"],
+                             "lines": [{k: ln[k] for k in ("code", "name", "unit", "qty")} for ln in o["lines"]]})
+        return rows
 
 
 def last_order(party_code):
@@ -218,7 +311,7 @@ def update_order(order_id, draft):
     with _conn() as c:
         n = c.execute(
             "UPDATE orders SET party=?, party_code=?, items=?, quantities=?, units=?, delivery_date=?, edited_at=?"
-            " WHERE id=? AND status='confirmed'",
+            " WHERE id=? AND status='confirmed' AND IFNULL(sent, '')=''",  # nothing has gone yet
             (draft["party"]["party"]["name"], draft["party"]["party"]["code"],
              json.dumps([{"code": l["item"]["code"], "name": l["item"]["name"]} for l in lines]),
              json.dumps([l["qty"] for l in lines]), json.dumps([l["unit"] for l in lines]),
@@ -228,7 +321,8 @@ def update_order(order_id, draft):
 
 def cancel_order(order_id):
     with _conn() as c:
-        n = c.execute("UPDATE orders SET status='cancelled', cancelled_at=? WHERE id=? AND status='confirmed'",
+        n = c.execute("UPDATE orders SET status='cancelled', cancelled_at=? WHERE id=? AND status='confirmed'"
+                      " AND IFNULL(sent, '')=''",  # part of it went: that part cannot be cancelled
                       (datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
         return get_order(order_id, c) if n else None
 
@@ -263,6 +357,7 @@ def reset_demo():
         c.execute("DELETE FROM meta WHERE k='baseline_seconds'")
         c.execute("DELETE FROM learned")
         c.execute("DELETE FROM missed")
+        c.execute("DELETE FROM dispatches")
     replace_items([dict(i, aliases=list(i["aliases"])) for i in SAMPLE_ITEMS] + _shop_items())
     replace_parties([dict(p, aliases=list(p["aliases"])) for p in SAMPLE_PARTIES])
 

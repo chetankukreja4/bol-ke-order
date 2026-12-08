@@ -37,18 +37,43 @@ def loading(orders, day: date, practice=False):
     d = day.isoformat()
     due = [o for o in orders if o["status"] == "confirmed" and _real(o, practice) and o["delivery_date"] <= d]
     due.sort(key=lambda o: (o["delivery_date"], o["id"]))
-    return {"day": d, "orders": [_brief(o, day) for o in due], "items": _totals(due)}
+    rest = [_still_to_go(o) for o in due]  # part of an order already went: only the rest is loaded
+    return {"day": d, "orders": [_brief(o, day) for o in rest], "items": _totals(rest)}
 
 
-def dispatched_on(orders, day: date, practice=False):
-    """What went out on `day`, per vehicle (rickshaw / tempo / truck)."""
-    d = day.isoformat()
-    gone = [o for o in orders if o["status"] == "dispatched" and _real(o, practice) and o["dispatch_date"] == d]
+def _still_to_go(o):
+    return {**o, "lines": [{**ln, "qty": ln.get("left", ln["qty"])} for ln in o["lines"] if ln.get("left", ln["qty"])]}
+
+
+def dispatched_on(sends, day: date, practice=False):
+    """What went out on `day`, per vehicle (rickshaw / tempo / truck). `sends` are that
+    day's dispatches (db.dispatches_on): a part of an order counts only what went."""
+    gone = [{"id": x["order_id"], "party": x["party"], "lines": x["lines"], "stats": x["stats"],
+             "status": x["status"], "delivery_date": x["delivery_date"], "dispatch_mode": x["mode"]}
+            for x in sends if (practice or not (x.get("stats") or {}).get("test"))]
     out = []
     for mode in sorted({o["dispatch_mode"] or "-" for o in gone}):
         mine = [o for o in gone if (o["dispatch_mode"] or "-") == mode]
         out.append({"mode": mode, "orders": [_brief(o, day) for o in mine], "items": _totals(mine, False)})
-    return {"day": d, "vehicles": out}
+    return {"day": day.isoformat(), "vehicles": out}
+
+
+def balance(orders, first_days, day: date, practice=False):
+    """Orders where part of the maal went and the rest is still to go: what each
+    party is owed, since when."""
+    rows = []
+    for o in orders:
+        if not (o.get("part_sent") and _real(o, practice)):
+            continue
+        first = first_days.get(o["id"])
+        try:
+            waiting = (day - date.fromisoformat(first)).days if first else None
+        except ValueError:
+            waiting = None
+        rows.append({"id": o["id"], "party": o["party"], "delivery_date": o["delivery_date"], "first_sent": first,
+                     "days_waiting": waiting, "lines": [ln for ln in o["lines"] if ln.get("left")],
+                     "practice": bool((o.get("stats") or {}).get("test"))})
+    return sorted(rows, key=lambda r: (-(r["days_waiting"] or 0), r["id"]))
 
 
 def late(orders, day: date, practice=False):

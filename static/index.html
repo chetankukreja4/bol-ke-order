@@ -15,7 +15,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=23">
+<link rel="stylesheet" href="/static/style.css?v=24">
 </head>
 <body>
 <header class="top no-print">
@@ -280,10 +280,15 @@
       <div id="rpLate" class="list"></div>
     </section>
     <section class="card panel">
-      <h3>Is din kya gaya (gaadi-wise)</h3>
-      <div id="rpGone"></div>
+      <div class="card-h"><h3>Adha gaya, baaki hai <span class="count" id="rpBalCount"></span></h3>
+        <a id="rpBalCsv" class="btn btn-outline btn-sm" href="/api/reports/balance.csv">⬇ CSV</a></div>
+      <div id="rpBalance" class="list"></div>
     </section>
   </div>
+  <section class="card">
+    <h3>Is din kya gaya (gaadi-wise)</h3>
+    <div id="rpGone"></div>
+  </section>
   <div class="grid-2">
     <section class="card panel">
       <div class="card-h"><h3>Kya bik raha hai</h3>
@@ -362,6 +367,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=27"></script>
+<script src="/static/app.js?v=28"></script>
 </body>
 </html>

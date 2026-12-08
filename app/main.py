@@ -150,6 +150,7 @@ class DraftIn(BaseModel):
 
 class DispatchIn(BaseModel):
     mode: str
+    qtys: list[float | int | None] | None = None  # part of the order: how much of each line goes now
 
 
 class ItemIn(BaseModel):
@@ -478,6 +479,8 @@ def create_order(body: DraftIn):
             raise HTTPException(404, "Order not found")
         if o["status"] != "confirmed":
             raise HTTPException(409, f"Order {o['id']} ab badal nahi sakta ({o['status']})")
+        if o["part_sent"]:
+            raise HTTPException(409, f"Order {o['id']} ka kuch maal ja chuka hai, ab badal ya cancel nahi ho sakta")
         saved = db.update_order(o["id"], d)
         if saved is None:  # cancelled or dispatched from another phone a moment ago
             raise HTTPException(409, f"Order {o['id']} ab badal nahi sakta (abhi kisi aur ne badla)")
@@ -499,6 +502,8 @@ def order_as_draft(order_id: int):
         raise HTTPException(404, "Order not found")
     if o["status"] != "confirmed":
         raise HTTPException(409, f"Order {order_id} ab badal nahi sakta ({o['status']})")
+    if o["part_sent"]:
+        raise HTTPException(409, f"Order {o['id']} ka kuch maal ja chuka hai, ab badal ya cancel nahi ho sakta")
     return draft_from_order(o)
 
 
@@ -509,6 +514,8 @@ def order_cancel(order_id: int):
         raise HTTPException(404, "Order not found")
     if o["status"] != "confirmed":
         raise HTTPException(409, f"Order {order_id} cancel nahi ho sakta ({o['status']})")
+    if o["part_sent"]:
+        raise HTTPException(409, f"Order {o['id']} ka kuch maal ja chuka hai, ab badal ya cancel nahi ho sakta")
     done = db.cancel_order(order_id)
     if done is None:
         raise HTTPException(409, f"Order {order_id} cancel nahi ho sakta (abhi kisi aur ne badla)")
@@ -662,8 +669,8 @@ def report_loading(day: str | None = None, practice: int = 0):
     d = _report_day(day)
     orders = db.list_orders(100000)
     pr = bool(practice)
-    return {**reports.loading(orders, d, pr), "dispatched": reports.dispatched_on(orders, d, pr),
-            "late": reports.late(orders, d, pr)}
+    return {**reports.loading(orders, d, pr), "dispatched": reports.dispatched_on(db.dispatches_on(d.isoformat()), d, pr),
+            "late": reports.late(orders, d, pr), "balance": reports.balance(orders, db.first_dispatch_days(), d, pr)}
 
 
 @app.get("/api/reports/demand")
@@ -702,6 +709,13 @@ def report_csv(name: str, day: str | None = None, days: int = 7, practice: int =
                  "; ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in o["lines"]))
                 for o in reports.late(db.list_orders(100000), d, bool(practice))]
         return _csv_reply(["order_id", "party", "delivery_date", "days_late", "lines"], rows, f"late-{d.isoformat()}.csv")
+    if name == "balance":
+        rep = report_loading(day, practice)
+        rows = [(o["id"], o["party"], o["first_sent"] or "", o["days_waiting"] if o["days_waiting"] is not None else "",
+                 ln["code"], ln["name"], ln["qty"], ln["sent"], ln["left"], ln["unit"])
+                for o in rep["balance"] for ln in o["lines"]]
+        return _csv_reply(["order_id", "party", "first_sent", "days_waiting", "item_code", "item_name",
+                           "ordered", "sent", "left", "unit"], rows, f"balance-{d.isoformat()}.csv")
     if name == "demand":
         rep = report_demand(days, day, practice)
         rows = [(r["code"], r["name"], r["unit"], r["total"], r["orders"]) for r in rep["items"]]
@@ -863,7 +877,7 @@ def dispatch_parse(body: DispatchTextIn):
     who = _orders_say(orders)
     if not mode:
         return {"ok": False, "orders": orders, "say": f"{who}. Kaise bheja? Rickshaw, tempo ya truck?"}
-    items = [f"#{o['id']} {o['party']}: " + ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in o["lines"][:3])
+    items = [f"#{o['id']} {o['party']}: " + ", ".join([f"{ln['left']} {ln['unit']} {ln['name']}" for ln in o["lines"] if ln["left"]][:3])
              for o in orders]
     return {"ok": True, "orders": orders, "mode": mode, "items": items,
             "say": f"{who}, {mode} se gaya. Pakka?"}
@@ -880,7 +894,10 @@ def dispatch(order_id: int, body: DispatchIn):
         raise HTTPException(409, f"Order {order_id} cancel ho chuka hai")
     if o["status"] != "confirmed":
         raise HTTPException(409, f"Order {order_id} pehle hi {o['dispatch_mode'] or ''} se ja chuka hai")
-    done = db.mark_dispatched(order_id, body.mode)
+    try:
+        done = db.mark_dispatched(order_id, body.mode, body.qtys)
+    except db.NotSent as e:
+        raise HTTPException(400, str(e))
     if done is None:  # another phone dispatched or cancelled it between the check and now
         o = db.get_order(order_id)
         raise HTTPException(409, f"Order {order_id} ab {o['status'] if o else 'nahi'} hai, dispatch nahi hua")

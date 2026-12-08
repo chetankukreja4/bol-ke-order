@@ -68,7 +68,9 @@ NEW_ORDER_COLUMNS = [("stats", "TEXT"), ("seconds_to_confirm", "REAL"),
                      ("wrong_reason", "TEXT"), ("wrong_at", "TEXT"),
                      ("draft_id", "TEXT"), ("edited_at", "TEXT"), ("cancelled_at", "TEXT"),
                      ("checked", "TEXT"), ("checked_at", "TEXT"),
-                     ("sent", "TEXT")]  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
+                     ("sent", "TEXT"),
+                     ("busy_exported_at", "TEXT"), ("busy_entered_at", "TEXT"),  # Busy reconciliation
+                     ("short_closed_at", "TEXT")]  # part went, the rest will not go  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
 
 
 def _conn():
@@ -112,6 +114,8 @@ def _row(r):
         "wrong_reason": r["wrong_reason"], "wrong_at": r["wrong_at"],
         "checked": r["checked"], "checked_at": r["checked_at"],
         "edited_at": r["edited_at"], "cancelled_at": r["cancelled_at"],
+        "busy_exported_at": r["busy_exported_at"], "busy_entered_at": r["busy_entered_at"],
+        "short_closed_at": r["short_closed_at"],
     }
 
 
@@ -225,6 +229,67 @@ def mark_dispatched(order_id, mode, qtys=None):
                    json.dumps([{"code": ln["code"], "name": ln["name"], "unit": ln["unit"], "qty": q}
                                for ln, q in zip(o["lines"], now) if q])))
         return get_order(order_id, c)
+
+
+def mark_busy_exported(ids):
+    """The day's Busy CSV was downloaded with these orders in it."""
+    now = datetime.now(IST).isoformat(timespec="seconds")
+    with _conn() as c:
+        c.executemany("UPDATE orders SET busy_exported_at=? WHERE id=?", [(now, i) for i in ids])
+
+
+def mark_busy_entered(ids, entered=True):
+    """Staff say these orders are now typed into Busy (or untick by mistake)."""
+    now = datetime.now(IST).isoformat(timespec="seconds") if entered else None
+    with _conn() as c:
+        return sum(c.execute("UPDATE orders SET busy_entered_at=? WHERE id=?", (now, i)).rowcount for i in ids)
+
+
+def close_short(order_id):
+    """Part of the order went and the rest will not go: the order is closed as
+    dispatched, and what did not go stays visible as not sent."""
+    with _conn() as c:
+        n = c.execute("UPDATE orders SET status='dispatched', short_closed_at=? WHERE id=? AND status='confirmed'"
+                      " AND IFNULL(sent, '')!=''", (datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
+        return get_order(order_id, c) if n else None
+
+
+def backup_to(path):
+    """A consistent copy of the whole database (safe while the app is running)."""
+    src = _conn()
+    try:
+        dst = sqlite3.connect(path)
+        with dst:
+            src.backup(dst)
+        dst.close()
+    finally:
+        src.close()
+
+
+def restore_from(path):
+    """Replace the database with a backup file. The current one is copied next to it first."""
+    test = sqlite3.connect(path)
+    try:
+        tables = {r[0] for r in test.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if not {"orders", "items", "parties"} <= tables:
+            raise ValueError("Ye Bol-ke-Order ka backup nahi lagta")
+        test.execute("SELECT id, party, items FROM orders LIMIT 1").fetchall()
+    except sqlite3.DatabaseError as e:
+        raise ValueError("File khul nahi rahi: ye backup (.db) file nahi hai") from e
+    finally:
+        test.close()
+    keep = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)),
+                        f"before-restore-{datetime.now(IST).strftime('%Y%m%d-%H%M%S')}.db")
+    backup_to(keep)
+    src = sqlite3.connect(path)
+    try:
+        dst = sqlite3.connect(DB_PATH)
+        with dst:
+            src.backup(dst)
+        dst.close()
+    finally:
+        src.close()
+    return keep
 
 
 def first_dispatch_days():

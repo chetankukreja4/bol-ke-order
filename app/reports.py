@@ -111,3 +111,34 @@ def scorecard(orders):
     return {"orders": len(real), "checked": checked, "checked_right": right, "checked_wrong": wrong,
             "unchecked": len(real) - checked,
             "pct_right_of_checked": round(100 * right / checked) if checked else None}
+
+
+def busy(orders, day: date, days=30, practice=False):
+    """Busy reconciliation: of the orders saved in the last `days` days, which were
+    put in a Busy CSV, which staff marked as entered in Busy, and which changed in
+    the app after that (edited, or cancelled) so Busy must be changed too."""
+    since = (day - timedelta(days=days - 1)).isoformat()
+    recent = sorted((o for o in orders if str(o.get("created_at", ""))[:10] >= since
+                     and (practice or not (o.get("stats") or {}).get("test"))), key=lambda o: o["id"])
+    live = [o for o in recent if o["status"] != "cancelled"]
+
+    def brief(o, why=None):
+        return {"id": o["id"], "party": o["party"], "created_at": o["created_at"], "status": o["status"],
+                "lines": o["lines"], "exported_at": o.get("busy_exported_at"),
+                "entered_at": o.get("busy_entered_at"), "why": why}
+
+    not_exported = [brief(o) for o in live if not o.get("busy_exported_at") and not o.get("busy_entered_at")]
+    waiting = [brief(o) for o in live if o.get("busy_exported_at") and not o.get("busy_entered_at")]
+    fix = []
+    for o in recent:
+        done_at = o.get("busy_entered_at") or o.get("busy_exported_at")
+        if not done_at:
+            continue
+        if o["status"] == "cancelled":
+            fix.append(brief(o, "app mein cancel hua: Busy mein bhi cancel karein"))
+        elif o.get("edited_at") and o["edited_at"] > done_at:
+            fix.append(brief(o, "Busy ke baad app mein badla: Busy mein bhi badlein"))
+    return {"since": since, "days": days, "orders": len(live),
+            "exported": sum(1 for o in live if o.get("busy_exported_at")),
+            "entered": sum(1 for o in live if o.get("busy_entered_at")),
+            "not_exported": not_exported, "waiting": waiting, "fix": fix}

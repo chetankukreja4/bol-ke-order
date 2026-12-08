@@ -3,12 +3,36 @@ services:
     build: .
     image: bol-ke-order:latest
     ports:
+      # On a VPS keep this port closed in the firewall; Caddy (below) serves HTTPS.
       - "${HOST_PORT:-8000}:8000"
     environment:
       # All optional. The app starts and works without them.
       - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      # Shop PIN for a public link. Empty = no PIN (fine on your own computer only).
+      - BKO_PIN=${BKO_PIN:-}
     volumes:
       - orders-data:/data
     restart: unless-stopped
+
+  # HTTPS for a VPS (the phone mic needs it). Off by default; start it with
+  #   docker compose --profile https up -d --build
+  # and BKO_DOMAIN in .env (your domain, a DuckDNS name, or <ip>.sslip.io).
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    depends_on: [bol-ke-order]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - BKO_DOMAIN=${BKO_DOMAIN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
 volumes:
   orders-data:
+  caddy-data:
+  caddy-config:

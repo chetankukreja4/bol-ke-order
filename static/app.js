@@ -319,7 +319,7 @@ function bindMic(btn, { onInterim, onResult }) {
 
 // ------------------------------------------------------------------ screens
 // Pages: Order (with its flow screens), Orders, Dispatch, Items. One per tab.
-const TABS = ['order', 'orders', 'dispatch', 'items', 'pilot'];
+const TABS = ['order', 'orders', 'dispatch', 'items', 'reports', 'pilot'];
 function show(name) {
   let tab = 'order';
   document.querySelectorAll('.screen').forEach((sc) => {
@@ -337,6 +337,7 @@ function show(name) {
   if (name === 'orders' || name === 'dispatch') loadOrders();
   if (name === 'items') loadItems();
   if (name === 'pilot') loadPilot();
+  if (name === 'reports') loadReports();
 }
 function route() {
   const tab = location.hash.replace('#', '');
@@ -458,6 +459,9 @@ function renderConfirm(speakIt) {
     // on a small phone the question can start under the sticky Confirm bar: bring it into view
     requestAnimationFrame(() => qb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   } else qb.classList.add('hidden');
+  const notes = [d.repeat_note, d.dup_note].filter(Boolean);
+  $('cfNotes').innerHTML = notes.map((n) => `<div>⚠ ${esc(n)}</div>`).join('');
+  $('cfNotes').classList.toggle('hidden', !notes.length);
   $('cfSay').textContent = `🔊 ${d.say}`;
   $('cfConfirm').disabled = !d.ready;
   // say why Confirm is greyed out, right where the person looks for it
@@ -535,6 +539,14 @@ function renderDone(viewOnly) {
   document.querySelector('#screen-done details.more').open = !!o.wrong_reason;
   $('dnTitle').textContent = o.status === 'cancelled' ? `Parchi #${o.id} · cancelled` : $('dnTitle').textContent;
   $('dnWa').onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(parchiText(o))}`, '_blank', 'noopener');
+  $('dnRepeat').onclick = () => repeatOrder(o);
+  $('dnOk').classList.toggle('hidden', o.status === 'cancelled');
+  $('dnOk').textContent = o.checked === 'right' ? '✔ Sahi tha (check hua)' : '✔ Sahi tha';
+  $('dnOk').disabled = o.checked === 'right';
+  $('dnOk').onclick = async () => {
+    try { state.order = await post(`/api/orders/${o.id}/checked`, {}); toast(`Order #${o.id}: sahi tha, Pilot mein gina`); renderDone(true); }
+    catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
+  };
   $('dnEdit').onclick = () => editOrder(o.id);
   $('dnCancel').onclick = () => cancelOrder(o);
   renderWrong();
@@ -545,6 +557,15 @@ function parchiText(o) {
   const lines = o.lines.map((l, i) => `${i + 1}. ${l.name} — ${l.qty} ${l.unit}`).join('\n');
   const top = o.status === 'cancelled' ? '*CANCELLED — ye maal mat bhejo*\n' : (o.stats?.test ? '*PRACTICE ORDER — asli nahi*\n' : '');
   return `${top}*Parchi #${o.id}*\n${o.party}\nDelivery: ${longDate(o.delivery_date)}\n\n${lines}\n\n— Bol-ke-Order`;
+}
+
+// "Ye order dobara": the same lines as a NEW order; the app asks the delivery day, then "haan pakka".
+async function repeatOrder(o) {
+  try {
+    state.draft = await post(`/api/orders/${o.id}/repeat`, { test: $('testOrder').checked });
+    state.startedAt = Date.now();
+    renderConfirm(true);
+  } catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
 }
 
 // Edit: the saved order comes back to "Check the order"; voice or taps change it; Confirm saves under the same number.
@@ -667,6 +688,7 @@ async function loadPilot() {
     tile(fmtSec(p.median_seconds), 'App: order shuru se pakka (median)'),
     tile(fmtSec(p.baseline_median), 'Pehle: parchi + Busy (median)'),
     tile(fmtPct(p.pct_right_after_save), `Galti report nahi hui (${p.orders} mein se; "Galat nikla" se ginti)`),
+    tile(p.scorecard?.checked ? `${p.scorecard.checked_right} / ${p.scorecard.checked}` : '–', `Check karke sahi nikle${p.scorecard?.checked ? ` (${fmtPct(p.scorecard.pct_right_of_checked)}); ${p.scorecard.unchecked} check nahi hue` : ' (parchi par "Sahi tha" / "Galat nikla")'}`),
     tile(fmtPct(p.pct_no_questions), 'Bina sawaal ke pakke'),
     tile(p.corrections_per_order ?? '–', 'Sudhaar per order'),
   ].join('');
@@ -683,6 +705,67 @@ async function saveBaseline() {
     await api('/api/pilot/baseline', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }) });
     toast('Save ho gaya'); loadPilot();
   } catch (e) { toast(e.network ? 'Network nahi hai' : e.message); }
+}
+
+// --------------------------------------------------------------- reports
+const fmtQty = (n) => (Number.isInteger(n) ? n : Math.round(n * 100) / 100);
+function reportQuery() {
+  const p = new URLSearchParams();
+  if ($('rpDay').value) p.set('day', $('rpDay').value);
+  if ($('rpPractice').checked) p.set('practice', '1');
+  return p;
+}
+async function loadReports() {
+  if (!$('rpDay').value) $('rpDay').value = istToday();
+  const q = reportQuery();
+  const days = $('rpDays').querySelector('.on')?.dataset.d || '7';
+  const dq = new URLSearchParams(q); dq.set('days', days);
+  $('rpLoadCsv').href = `/api/reports/loading.csv?${q}`;
+  $('rpLateCsv').href = `/api/reports/late.csv?${q}`;
+  $('rpDemandCsv').href = `/api/reports/demand.csv?${dq}`;
+  let L, D, M;
+  try {
+    [L, D, M] = await Promise.all([api(`/api/reports/loading?${q}`), api(`/api/reports/demand?${dq}`), api('/api/reports/missed')]);
+  } catch (e) { $('rpLoading').innerHTML = empty(e.network ? 'Network nahi hai. Dobara kholo.' : e.message); return; }
+  $('rpLoadCount').textContent = L.orders.length ? `${L.orders.length} order` : '';
+  $('rpLoading').innerHTML = L.items.length ? L.items.map((r) => `<div class="load-item">
+      <div class="tot"><span><b>${esc(r.name)}</b> <small>(${esc(r.code)})</small></span><b class="q">${esc(fmtQty(r.total))} ${esc(r.unit)}</b></div>
+      <ul>${r.parties.map((p) => `<li>#${esc(p.order_id)} ${esc(p.party)}: ${esc(p.qty)} ${esc(r.unit)}${p.delivery_date < L.day ? ` <span class="late-days">late (${esc(shortDate(p.delivery_date))})</span>` : ''}</li>`).join('')}</ul></div>`).join('')
+    : empty('Is din tak jaane wala koi order baaki nahi.');
+  $('rpLateCount').textContent = L.late.length || '';
+  $('rpLate').innerHTML = L.late.length ? L.late.map((o) => `<div class="row-card static"><div class="rc-main"><b>#${esc(o.id)} ${esc(o.party)}</b>
+      <small>${orderSummary(o)}</small><small class="late-days">${esc(o.days_late)} din late (delivery ${esc(shortDate(o.delivery_date))})</small></div></div>`).join('')
+    : empty('Koi order late nahi.');
+  const g = L.dispatched.vehicles;
+  $('rpGone').innerHTML = g.length ? g.map((v) => `<div class="gaadi"><b>${esc(v.mode)}</b> · ${v.orders.length} order (${v.orders.map((o) => `#${esc(o.id)} ${esc(o.party)}`).join(', ')})
+      <ul>${v.items.map((r) => `<li>${esc(fmtQty(r.total))} ${esc(r.unit)} ${esc(r.name)}</li>`).join('')}</ul></div>`).join('')
+    : empty('Is din kuch dispatch nahi hua.');
+  const top = D.items.slice(0, 15), most = Math.max(1, ...top.map((r) => r.orders));
+  $('rpDemand').innerHTML = top.length ? `<p class="fine">${esc(D.orders)} order, ${esc(shortDate(D.since))} se</p>` + top.map((r) => `<div class="load-item">
+      <div class="tot"><span>${esc(r.name)}</span><b>${esc(fmtQty(r.total))} ${esc(r.unit)}</b></div>
+      <small class="muted">${r.orders} order mein</small><div class="bar" style="width:${Math.round(100 * r.orders / most)}%"></div></div>`).join('')
+    : empty('In dinon mein koi order nahi.');
+  const open = M.words.filter((m) => !m.taught_code);
+  $('rpMissCount').textContent = open.length || '';
+  $('rpMissed').innerHTML = M.words.length ? M.words.slice(0, 40).map((m) => `<div class="row-card static"><div class="rc-main">
+      <b>"${esc(m.words)}"</b><small>${esc(m.times)} baar · aakhri ${esc(String(m.last_at).slice(0, 10))}</small></div>
+      ${m.taught_code ? `<span class="badge dispatched">jod diya: ${esc(m.taught_code)}</span>` : '<span class="badge confirmed">baaki</span>'}</div>`).join('')
+    : empty('Abhi tak sab naam pehchaane gaye.');
+}
+function initReports() {
+  $('rpDay').onchange = loadReports;
+  $('rpPractice').onchange = loadReports;
+  $('rpDays').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    $('rpDays').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    loadReports();
+  });
+  $('rpPrint').onclick = () => {
+    document.body.classList.add('print-loading');
+    window.print();
+    setTimeout(() => document.body.classList.remove('print-loading'), 500);
+  };
+  $('pilotPrint').onclick = () => window.print();
+  $('ordSearch').oninput = () => renderOrders();
 }
 
 // --------------------------------------------------------------- dispatch
@@ -784,9 +867,14 @@ function renderOrders() {
   if (!state.orders) { box.innerHTML = empty('Orders load nahi hue (network?). Page dobara kholo.'); return; }
   const f = state.filter || 'all';
   const today = istToday(); // today now, not the day the page was opened (a tab left open overnight)
-  const rows = f === 'today' // waiting to go and due today (or already late), earliest first
+  let rows = f === 'today' // waiting to go and due today (or already late), earliest first
     ? state.orders.filter((o) => o.status === 'confirmed' && o.delivery_date <= today).sort((a, b) => a.delivery_date.localeCompare(b.delivery_date) || a.id - b.id)
     : state.orders.filter((o) => f === 'all' || o.status === f);
+  const pend = state.orders.filter((o) => o.status === 'confirmed');
+  const late = pend.filter((o) => o.delivery_date < today).length, due = pend.filter((o) => o.delivery_date === today).length;
+  $('ordCounts').innerHTML = `${late ? `<b class="late">Late ${late}</b> · ` : ''}Aaj ${due} · Pending ${pend.length}`;
+  const q = ($('ordSearch').value || '').trim().toLowerCase().replace(/^#/, '');
+  if (q) rows = rows.filter((o) => String(o.id) === q || o.party.toLowerCase().includes(q) || o.lines.some((l) => l.name.toLowerCase().includes(q) || l.code.toLowerCase() === q));
   box.innerHTML = rows.length ? rows.map((o) => `<button class="row-card" data-id="${o.id}">
       <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(shortDate(o.delivery_date))}</small></div>
       ${badge(o)}</button>`).join('') : empty(f === 'all' ? 'Abhi koi order nahi. Home par order bolo.' : 'Is list mein koi order nahi.');
@@ -1127,6 +1215,8 @@ async function init() {
     renderOrders();
   });
   initItems();
+  initReports();
+  $('rpPractice').checked = !!c.demo; // the demo has only practice orders
   renderQueuePill();
   flushQueue();
   window.addEventListener('online', flushQueue);

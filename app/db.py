@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS parties (
     pos INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS missed (
+    words TEXT PRIMARY KEY,       -- an item name said in an order that matched nothing sure on the list
+    times INTEGER NOT NULL,
+    first_at TEXT NOT NULL,
+    last_at TEXT NOT NULL,
+    taught_code TEXT              -- the item staff linked it to ("Kisi item se jodo"), if they did
+);
 CREATE TABLE IF NOT EXISTS learned (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_code TEXT NOT NULL,
@@ -51,7 +58,8 @@ CREATE TABLE IF NOT EXISTS learned (
 
 NEW_ORDER_COLUMNS = [("stats", "TEXT"), ("seconds_to_confirm", "REAL"),
                      ("wrong_reason", "TEXT"), ("wrong_at", "TEXT"),
-                     ("draft_id", "TEXT"), ("edited_at", "TEXT"), ("cancelled_at", "TEXT")]  # one draft = one order, even if Confirm is tapped twice
+                     ("draft_id", "TEXT"), ("edited_at", "TEXT"), ("cancelled_at", "TEXT"),
+                     ("checked", "TEXT"), ("checked_at", "TEXT")]  # one draft = one order, even if Confirm is tapped twice
 
 
 def _conn():
@@ -78,6 +86,7 @@ def _row(r):
         "stats": json.loads(r["stats"]) if r["stats"] else None,
         "seconds_to_confirm": r["seconds_to_confirm"],
         "wrong_reason": r["wrong_reason"], "wrong_at": r["wrong_at"],
+        "checked": r["checked"], "checked_at": r["checked_at"],
         "edited_at": r["edited_at"], "cancelled_at": r["cancelled_at"],
     }
 
@@ -149,12 +158,57 @@ def mark_dispatched(order_id, mode):
         return get_order(order_id, c) if n else None  # None: another phone dispatched or cancelled it first
 
 
+def last_order(party_code):
+    """The party's newest order that was not cancelled (for "pichla order dobara")."""
+    with _conn() as c:
+        r = c.execute("SELECT * FROM orders WHERE party_code=? AND status!='cancelled' ORDER BY id DESC LIMIT 1",
+                      (party_code,)).fetchone()
+        return _row(r) if r else None
+
+
+def recent_orders_for(party_code, since):
+    with _conn() as c:
+        return [_row(r) for r in c.execute(
+            "SELECT * FROM orders WHERE party_code=? AND created_at>=? ORDER BY id DESC", (party_code, since))]
+
+
 def mark_wrong(order_id, reason):
     """'Galat nikla': the saved order turned out wrong (pilot number)."""
     with _conn() as c:
         n = c.execute("UPDATE orders SET wrong_reason=?, wrong_at=? WHERE id=?",
                       (reason, datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
         return get_order(order_id, c) if n else None
+
+
+def mark_checked(order_id):
+    """'Sahi tha': a person checked the saved order against what went out, and it was right."""
+    with _conn() as c:
+        n = c.execute("UPDATE orders SET checked='right', checked_at=? WHERE id=?",
+                      (datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
+        return get_order(order_id, c) if n else None
+
+
+def note_missed(words):
+    """Count item names the app could not match for sure (for the 'not on the list' report)."""
+    now = datetime.now(IST).isoformat(timespec="seconds")
+    with _conn() as c:
+        for w in words:
+            w = " ".join(str(w).lower().split())[:60]
+            if not w:
+                continue
+            c.execute("INSERT INTO missed (words, times, first_at, last_at) VALUES (?,1,?,?) "
+                      "ON CONFLICT(words) DO UPDATE SET times=times+1, last_at=excluded.last_at", (w, now, now))
+
+
+def missed_taught(words, code):
+    with _conn() as c:
+        c.execute("UPDATE missed SET taught_code=? WHERE words=?", (code, " ".join(str(words).lower().split())[:60]))
+
+
+def list_missed(limit=200):
+    with _conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM missed ORDER BY taught_code IS NOT NULL, times DESC, "
+                                           "last_at DESC LIMIT ?", (limit,))]
 
 
 def update_order(order_id, draft):
@@ -208,6 +262,7 @@ def reset_demo():
         c.execute("DELETE FROM sqlite_sequence WHERE name='orders'")
         c.execute("DELETE FROM meta WHERE k='baseline_seconds'")
         c.execute("DELETE FROM learned")
+        c.execute("DELETE FROM missed")
     replace_items([dict(i, aliases=list(i["aliases"])) for i in SAMPLE_ITEMS] + _shop_items())
     replace_parties([dict(p, aliases=list(p["aliases"])) for p in SAMPLE_PARTIES])
 

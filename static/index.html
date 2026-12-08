@@ -15,7 +15,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=22">
+<link rel="stylesheet" href="/static/style.css?v=23">
 </head>
 <body>
 <header class="top no-print">
@@ -31,6 +31,7 @@
   <a href="#orders" data-tab="orders" class="tab"><span class="tab-ic">📋</span><span>Orders</span></a>
   <a href="#dispatch" data-tab="dispatch" class="tab"><span class="tab-ic">🚚</span><span>Dispatch</span></a>
   <a href="#items" data-tab="items" class="tab"><span class="tab-ic">📦</span><span>Items</span></a>
+  <a href="#reports" data-tab="reports" class="tab"><span class="tab-ic">🧾</span><span>Reports</span></a>
   <a href="#pilot" data-tab="pilot" class="tab"><span class="tab-ic">📊</span><span>Pilot</span></a>
 </nav>
 
@@ -117,6 +118,7 @@
       <div class="col"><div class="col-h">Samjha</div><div id="cfParty" class="party"></div><div id="cfDate" class="date"></div></div>
     </div>
     <div id="cfQuestion" class="question hidden" aria-live="polite"></div>
+    <div id="cfNotes" class="notes hidden" aria-live="polite"></div>
     <div id="cfSay" class="say"></div>
     <button id="micAnswer" class="mic-mid">🎤 <span>Jawab bolo</span></button>
     <div id="answerLive" class="live" aria-live="polite"></div>
@@ -152,6 +154,10 @@
           <button id="dnPrint" class="btn btn-outline">🖨 Print</button>
         </div>
         <a id="dnCsv" class="btn btn-outline full" href="#">⬇ Billing ki CSV</a>
+        <div class="split">
+          <button id="dnRepeat" class="btn btn-outline">🔁 Ye order dobara</button>
+          <button id="dnOk" class="btn btn-outline" title="Maal nikalte waqt milaya: order sahi tha">✔ Sahi tha</button>
+        </div>
       </div>
       <p id="dnHeard" class="heard-note"></p>
       <details class="samples-box more">
@@ -176,6 +182,10 @@
     </div>
   </div>
   <section class="card">
+    <div class="row ord-tools">
+      <input id="ordSearch" type="search" placeholder="Party, order number ya item dhoondho" autocomplete="off" aria-label="Order dhoondho">
+      <span id="ordCounts" class="ord-counts"></span>
+    </div>
     <div class="seg" id="ordFilter" role="tablist">
       <button data-f="all" class="on">All</button>
       <button data-f="today">Aaj jaana</button>
@@ -244,11 +254,60 @@
   </section>
 </section>
 
+<!-- ============================== REPORTS -->
+<section id="screen-reports" class="screen" data-tab="reports">
+  <div class="page-h">
+    <div><h2>Reports</h2><p class="page-lead">Aaj kya nikaalna hai, kya late hai, kya bikta hai, aur kaunse naam app nahi jaanta.</p></div>
+    <button id="rpPrint" class="btn btn-outline no-print">🖨 Loading sheet print</button>
+  </div>
+  <section class="card no-print">
+    <div class="row rp-tools">
+      <label class="fieldlabel" for="rpDay">Din</label>
+      <input id="rpDay" type="date">
+      <label class="check"><input id="rpPractice" type="checkbox"><span>Practice orders bhi</span></label>
+    </div>
+  </section>
+  <section class="card print-me">
+    <div class="card-h"><h3>Loading sheet <span class="count" id="rpLoadCount"></span></h3>
+      <a id="rpLoadCsv" class="btn btn-outline btn-sm no-print" href="/api/reports/loading.csv">⬇ CSV</a></div>
+    <p class="sub">Jaana baaki orders jinki delivery is din tak hai (late wale bhi), item aur unit ke hisaab se jod kar. Har total ke neeche party-wise.</p>
+    <div id="rpLoading"></div>
+  </section>
+  <div class="grid-2">
+    <section class="card panel">
+      <div class="card-h"><h3>Late orders <span class="count" id="rpLateCount"></span></h3>
+        <a id="rpLateCsv" class="btn btn-outline btn-sm" href="/api/reports/late.csv">⬇ CSV</a></div>
+      <div id="rpLate" class="list"></div>
+    </section>
+    <section class="card panel">
+      <h3>Is din kya gaya (gaadi-wise)</h3>
+      <div id="rpGone"></div>
+    </section>
+  </div>
+  <div class="grid-2">
+    <section class="card panel">
+      <div class="card-h"><h3>Kya bik raha hai</h3>
+        <div class="seg seg-sm" id="rpDays"><button data-d="7" class="on">7 din</button><button data-d="30">30 din</button></div></div>
+      <div id="rpDemand"></div>
+      <a id="rpDemandCsv" class="fine" href="/api/reports/demand.csv">⬇ CSV</a>
+    </section>
+    <section class="card panel">
+      <div class="card-h"><h3>App ne nahi pehchaana <span class="count" id="rpMissCount"></span></h3>
+        <a class="btn btn-outline btn-sm" href="/api/reports/missed.csv">⬇ CSV</a></div>
+      <p class="sub">Order mein bole gaye naam jo list se pakke nahi mile, kitni baar. Inhe Items mein spoken name ya naya item banao.</p>
+      <div id="rpMissed" class="list"></div>
+    </section>
+  </div>
+</section>
+
 <!-- ============================== PILOT (numbers for the shop test) -->
 <section id="screen-pilot" class="screen" data-tab="pilot">
   <div class="page-h">
     <div><h2>Pilot numbers</h2><p class="page-lead">Har asli order ka hisaab. Practice orders yahan nahi gine jaate.</p></div>
-    <a class="btn btn-outline" href="/api/pilot.csv">⬇ CSV</a>
+    <div class="head-actions">
+      <button id="pilotPrint" class="btn btn-outline no-print">🖨 One-page report</button>
+      <a class="btn btn-outline no-print" href="/api/pilot.csv">⬇ CSV</a>
+    </div>
   </div>
   <div id="pilotTiles" class="stats"></div>
   <div class="grid-2">
@@ -303,6 +362,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=26"></script>
+<script src="/static/app.js?v=27"></script>
 </body>
 </html>

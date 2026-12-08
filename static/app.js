@@ -466,6 +466,12 @@ function renderConfirm(speakIt) {
     <small>Alag order hai to "haan pakka" se save karein; wahi hai to ← Peeche.</small>` : '';
   $('cfNotes').innerHTML = notes.map((n) => `<div>⚠ ${esc(n)}</div>`).join('') + side;
   $('cfNotes').classList.toggle('hidden', !notes.length);
+  // the party's usual items that are not in this order: a reminder to ask, never added on their own
+  const usual = d.usual || [];
+  $('cfUsual').innerHTML = usual.length ? `<b>Ye party aksar ye bhi leti hai</b> <small>(pichle 90 din)</small>
+    <ul>${usual.map((u) => `<li>${esc(u.name)} <small>· ${esc(u.orders)} order mein · pichli baar ${esc(u.last_qty)} ${esc(u.unit)}</small></li>`).join('')}</ul>
+    <small>Party se poochh lo: "aur ye bhi chahiye?" Chahiye to bol kar jodo.</small>` : '';
+  $('cfUsual').classList.toggle('hidden', !usual.length);
   $('cfSay').textContent = `🔊 ${d.say}`;
   $('cfConfirm').disabled = !d.ready;
   // say why Confirm is greyed out, right where the person looks for it

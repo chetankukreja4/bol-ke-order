@@ -1,0 +1,6 @@
+# HTTPS in front of the app (docker compose --profile https). Caddy gets and renews
+# a free Let's Encrypt certificate for BKO_DOMAIN by itself; ports 80 and 443 must be open.
+{$BKO_DOMAIN} {
+	encode gzip
+	reverse_proxy bol-ke-order:8000
+}

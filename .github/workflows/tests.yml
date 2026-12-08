@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: HTTPS profile (Caddy) is a valid compose file
+        run: BKO_DOMAIN=example.com BKO_PIN=1234 docker compose --profile https config | grep -q "BKO_PIN: \"1234\""
       - name: docker compose up (no keys)
         run: docker compose up -d --build
       - name: Health check answers

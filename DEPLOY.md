@@ -51,13 +51,65 @@ docker push <registry>/bol-ke-order:latest
 ## Plain VPS (Ubuntu)
 
 ```bash
-sudo apt-get update && sudo apt-get install -y docker.io docker-compose-plugin git
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
 git clone https://github.com/chetankukreja4/bol-ke-order.git && cd bol-ke-order
 cp .env.example .env   # add keys if you have them
 sudo docker compose up -d --build
 ```
 
-Then put Caddy or Nginx in front for HTTPS (the browser mic does not work over plain http, except on localhost).
+For HTTPS (the browser mic does not work over plain http, except on localhost), set `BKO_DOMAIN` in `.env` and start the Caddy service too: `sudo docker compose --profile https up -d --build`. The Oracle section below has every step.
+
+## Oracle Cloud free VPS (Always Free)
+
+Free for ever, enough for one shop. About 30-45 minutes the first time.
+
+1. **Make the machine.** Oracle Cloud → Compute → Instances → Create.
+   - Image: **Canonical Ubuntu 24.04** (or 22.04).
+   - Shape: **Ampere A1 (VM.Standard.A1.Flex)**, 1-2 OCPU and 6-12 GB RAM, free. The AMD "micro" shape has only 1 GB; avoid it. If A1 says "out of capacity", try another availability domain or try again later.
+   - Add your SSH public key, and note the **public IP**.
+   - The app's Docker build works on ARM: piper and onnxruntime have ARM (aarch64) wheels.
+2. **Open ports 80 and 443 in Oracle's firewall.** Instance → Subnet → Security List → Add Ingress Rules: source `0.0.0.0/0`, TCP, destination port `80`; the same again for `443`. Do **not** open 8000.
+3. **Open them on the machine too.** Oracle's Ubuntu image blocks everything except SSH with iptables, so step 2 alone is not enough:
+   ```bash
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+4. **A name for HTTPS.** Pick one:
+   - your own domain: an `A` record pointing to the public IP;
+   - free: a [DuckDNS](https://www.duckdns.org) name pointing to the IP (e.g. `bko-shop.duckdns.org`);
+   - no sign-up: `<public-ip>.sslip.io` (e.g. `140.238.1.2.sslip.io`) already points to the IP.
+5. **Install and start:**
+   ```bash
+   sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
+   git clone https://github.com/chetankukreja4/bol-ke-order.git && cd bol-ke-order
+   cp .env.example .env && nano .env
+   ```
+   In `.env` set:
+   - `BKO_DOMAIN=` the name from step 4;
+   - `BKO_PIN=` a shop PIN (needed: the link is public);
+   - `SARVAM_API_KEY=` if you have it.
+
+   Never set `BKO_DEMO` here. Then:
+   ```bash
+   sudo docker compose --profile https up -d --build
+   ```
+   The first build on ARM takes about 5-10 minutes. Caddy gets the HTTPS certificate by itself in the first minute.
+6. **Check:**
+   - `https://<BKO_DOMAIN>/healthz` shows `{"ok": true}`;
+   - the app asks for the PIN on the phone;
+   - **Order bolo** works in Chrome.
+
+   If HTTPS fails, see `sudo docker compose logs caddy`. It is nearly always ports 80/443 (steps 2-3) or the name not pointing to the IP yet.
+7. **Move data from the old app (if any):** old app → Pilot tab → download the backup. New app → Pilot tab → Restore (type `RESTORE`). Render free has no disk, so it holds only demo orders; nothing to move from there.
+8. **Update later:**
+   ```bash
+   cd bol-ke-order && git pull && sudo docker compose --profile https up -d --build
+   ```
+   Orders stay in the `orders-data` volume across updates.
+9. **Daily backup during the pilot:** Pilot tab → download backup. If the machine is lost, the volume goes with it.
+
+Note: Oracle can reclaim an Always Free instance that sits idle (very low CPU for 7 days). A shop using it daily is not idle, but keep the daily backup.
 
 ## Render
 

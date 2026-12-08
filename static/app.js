@@ -521,18 +521,19 @@ function renderDone(viewOnly) {
   $('dnTitle').textContent = viewOnly ? `Parchi #${o.id}` : '✔ Order save ho gaya';
   $('dnNew').textContent = viewOnly ? '← Orders par wapas' : '+ Naya order';
   $('dnNew').onclick = viewOnly ? () => show('orders') : () => { state.draft = null; state.blob = null; state.startedAt = null; show('order'); };
-  const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}</td></tr>`).join('');
+  const part = o.part_sent; // part of it went: show what went and what is left
+  const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}${part ? `<br><small>${esc(l.sent)} gaya · <b>${esc(l.left)} baaki</b></small>` : ''}</td></tr>`).join('');
     const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const gone = o.status === 'cancelled' ? '<div class="void">CANCELLED · ye maal mat bhejo</div>' : '';
   const practice = o.stats?.test ? '<div class="void practice">PRACTICE ORDER · asli nahi</div>' : '';
   $('parchi').innerHTML = `${gone}${practice}<h2>PARCHI #${o.id}</h2>
     <div class="meta"><span><b>${esc(o.party)}</b></span><span>Delivery: <b>${esc(longDate(o.delivery_date))}</b></span></div>
-    <div class="meta"><small>Order taken ${esc(created)}</small>${o.dispatch_mode ? `<small>Sent by ${esc(o.dispatch_mode)}</small>` : ''}</div>
+    <div class="meta"><small>Order taken ${esc(created)}</small>${o.dispatch_mode ? `<small>${o.part_sent ? `Kuch maal ${esc(o.dispatch_mode)} se gaya` : `Sent by ${esc(o.dispatch_mode)}`}</small>` : ''}</div>
     <table><tr><th>#</th><th>Item</th><th>Qty</th></tr>${rows}</table>`;
   // What the app heard is for staff to check on screen only; it is not printed.
   $('dnHeard').innerHTML = o.heard_text ? `<b>App ne suna:</b> "${esc(o.heard_text)}"` : '';
   $('dnCsv').href = `/api/orders/${o.id}/csv`;
-  const open = o.status === 'confirmed';
+  const open = o.status === 'confirmed' && !o.part_sent; // once part has gone the order is not edited or cancelled
   $('dnEdit').classList.toggle('hidden', !open);
   $('dnCancel').classList.toggle('hidden', !open);
   $('dnFix').classList.toggle('hidden', !open);
@@ -554,7 +555,7 @@ function renderDone(viewOnly) {
 
 // Parchi as plain text for WhatsApp (the shop picks the contact in WhatsApp).
 function parchiText(o) {
-  const lines = o.lines.map((l, i) => `${i + 1}. ${l.name} — ${l.qty} ${l.unit}`).join('\n');
+  const lines = o.lines.map((l, i) => `${i + 1}. ${l.name} — ${l.qty} ${l.unit}${o.part_sent ? ` (${l.sent} gaya, ${l.left} baaki)` : ''}`).join('\n');
   const top = o.status === 'cancelled' ? '*CANCELLED — ye maal mat bhejo*\n' : (o.stats?.test ? '*PRACTICE ORDER — asli nahi*\n' : '');
   return `${top}*Parchi #${o.id}*\n${o.party}\nDelivery: ${longDate(o.delivery_date)}\n\n${lines}\n\n— Bol-ke-Order`;
 }
@@ -736,6 +737,12 @@ async function loadReports() {
   $('rpLate').innerHTML = L.late.length ? L.late.map((o) => `<div class="row-card static"><div class="rc-main"><b>#${esc(o.id)} ${esc(o.party)}</b>
       <small>${orderSummary(o)}</small><small class="late-days">${esc(o.days_late)} din late (delivery ${esc(shortDate(o.delivery_date))})</small></div></div>`).join('')
     : empty('Koi order late nahi.');
+  $('rpBalCount').textContent = L.balance.length || '';
+  $('rpBalCsv').href = `/api/reports/balance.csv?${q}`;
+  $('rpBalance').innerHTML = L.balance.length ? L.balance.map((o) => `<div class="row-card static"><div class="rc-main"><b>#${esc(o.id)} ${esc(o.party)}</b>
+      <small>${o.lines.map((l) => `${esc(l.left)} ${esc(l.unit)} ${esc(l.name)} baaki (${esc(l.sent)}/${esc(l.qty)} gaya)`).join(', ')}</small>
+      <small class="muted">Pehla maal ${esc(shortDate(o.first_sent))} ko gaya${o.days_waiting ? ` · ${esc(o.days_waiting)} din se baaki` : ''}</small></div></div>`).join('')
+    : empty('Kisi party ka adha maal baaki nahi.');
   const g = L.dispatched.vehicles;
   $('rpGone').innerHTML = g.length ? g.map((v) => `<div class="gaadi"><b>${esc(v.mode)}</b> · ${v.orders.length} order (${v.orders.map((o) => `#${esc(o.id)} ${esc(o.party)}`).join(', ')})
       <ul>${v.items.map((r) => `<li>${esc(fmtQty(r.total))} ${esc(r.unit)} ${esc(r.name)}</li>`).join('')}</ul></div>`).join('')
@@ -849,8 +856,8 @@ function initTheme() {
 const MODES = ['rickshaw', 'tempo', 'truck', 'auto', 'self pickup'];
 // Today's date in India (IST), from the phone's clock: YYYY-MM-DD.
 const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-const orderSummary = (o) => o.lines.map((l) => `${esc(l.qty)} ${esc(l.unit)} ${esc(l.name)}`).join(', ');
-const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode ? ' · ' + esc(o.dispatch_mode) : ''}</span>${o.stats?.test ? ' <span class="badge practice">practice</span>' : ''}`;
+const orderSummary = (o) => o.lines.map((l) => `${esc(l.qty)} ${esc(l.unit)} ${esc(l.name)}${o.part_sent && l.sent ? ` (${esc(l.sent)} gaya, ${esc(l.left)} baaki)` : ''}`).join(', ');
+const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode && o.status !== 'confirmed' ? ' · ' + esc(o.dispatch_mode) : ''}</span>${o.part_sent ? ' <span class="badge partial">thoda gaya</span>' : ''}${o.stats?.test ? ' <span class="badge practice">practice</span>' : ''}`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 
 async function loadOrders() {
@@ -890,7 +897,8 @@ function renderPending() {
   $('pendingCount').textContent = rows.length || '';
   box.innerHTML = rows.length ? rows.map((o) => `<div class="row-card static">
       <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(shortDate(o.delivery_date))}</small>
-      <div class="opts small">${MODES.map((m) => `<button class="btn btn-outline btn-xs" data-id="${o.id}" data-mode="${m}">${m}</button>`).join('')}</div></div></div>`).join('')
+      <div class="opts small">${MODES.map((m) => `<button class="btn btn-outline btn-xs" data-id="${o.id}" data-mode="${m}">${m}</button>`).join('')}<button class="btn btn-outline btn-xs" data-part="${o.id}">✂ Thoda bheja</button></div>
+      <div class="part-form hidden" id="part-${o.id}"></div></div></div>`).join('')
     : empty(!state.orders ? 'Orders load nahi hue (network?). Page dobara kholo.' : (state.orders.some((o) => o.status === 'dispatched') ? 'Saare orders chale gaye.' : 'Abhi koi order nahi. Home par order bolo.'));
   box.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => {
     // one tap only proposes; "Haan, pakka" sends (a mis-tap must not mark an order as gone)
@@ -904,6 +912,36 @@ function renderPending() {
     $('dsYes').onclick = doDispatch;
     $('dsNo').onclick = () => { state.dispatch = null; ds.classList.add('hidden'); };
     ds.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  box.querySelectorAll('[data-part]').forEach((b) => b.onclick = () => openPartForm(state.orders.find((o) => String(o.id) === b.dataset.part)));
+}
+
+// Part of an order goes now (10 pipe ordered, 6 went today): the rest stays pending.
+function openPartForm(o) {
+  const f = $(`part-${o.id}`);
+  if (!f.classList.contains('hidden')) { f.classList.add('hidden'); return; }
+  const open = o.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.left > 0);
+  f.innerHTML = `<p class="fine">Aaj kitna gaya? Jo nahi gaya uske aage 0 likho.</p>
+    ${open.map(({ l, i }) => `<label class="part-line"><span>${esc(l.name)} <small>(${esc(l.left)} ${esc(l.unit)} baaki)</small></span>
+      <input type="number" inputmode="decimal" min="0" max="${esc(l.left)}" step="any" value="${esc(l.left)}" data-i="${i}"></label>`).join('')}
+    <div class="opts small">${MODES.map((m) => `<button class="btn btn-xs" data-go="${esc(m)}">${esc(m)} se bheja</button>`).join('')}</div>`;
+  f.classList.remove('hidden');
+  f.querySelectorAll('[data-go]').forEach((b) => b.onclick = async () => {
+    const qtys = o.lines.map(() => 0);
+    let bad = '';
+    f.querySelectorAll('input[data-i]').forEach((inp) => {
+      const v = inp.value.trim() === '' ? 0 : Number(inp.value);
+      const l = o.lines[+inp.dataset.i];
+      if (!Number.isFinite(v) || v < 0 || v > l.left) bad = `${l.name}: 0 se ${l.left} tak`;
+      qtys[+inp.dataset.i] = v;
+    });
+    if (bad) return toast(bad, 4000);
+    if (!qtys.some((v) => v > 0)) return toast('Kuch to bhejo: sab 0 hai');
+    try {
+      const r = await post(`/api/orders/${o.id}/dispatch`, { mode: b.dataset.go, qtys });
+      toast(r.status === 'dispatched' ? `Order #${o.id} poora chala gaya` : `Order #${o.id}: thoda gaya, baaki pending mein`, 4000);
+      loadOrders();
+    } catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
   });
 }
 

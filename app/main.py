@@ -2,6 +2,7 @@
 import asyncio
 import copy
 import csv
+from datetime import date
 import hashlib
 import hmac
 import ipaddress
@@ -40,11 +41,11 @@ from pydantic import BaseModel
 from . import db, stt
 from . import catalog
 from .catalog import CATALOG, GROUP_LABEL, GROUP_WORDS, PARTIES, UNITS
-from .dialog import answer, build_draft, draft_from_order, link_line, remove_line, validate_for_save
-from .parser import is_cancel, is_confirm, parse_dispatch, split_joined_number, without_price_talk
+from .dialog import answer, build_draft, draft_from_order, finish, link_line, remove_line, validate_for_save
+from .parser import is_cancel, is_confirm, parse_date, parse_dispatch, split_joined_number, without_price_talk
 from .transcript import clean_transcript, looks_like_transcript
 from .samples import TEST_PHRASES
-from . import importer, pilot, tts
+from . import importer, pilot, reports, tts
 
 STATIC = os.path.join(os.path.dirname(__file__), "..", "static")
 MAX_UPLOAD = 30 * 1024 * 1024
@@ -361,17 +362,101 @@ def parse(body: TextIn):
         draft["turns"] = cleaned["turns"]
         draft["stats"] = pilot.new_stats("transcript", draft, body.test, body.elapsed, body.carry)
         draft["draft_id"] = uuid.uuid4().hex
+        _note_missed(draft, body.test)
         return draft
     draft = build_draft(text, call=body.source == "upload")  # a call recording
+    again = _asks_repeat(text, draft)
+    if again:  # "ABC ka pichla order dobara, parso"
+        return _repeat_draft(again, body.source, body.test, body.elapsed, parse_date(text))
     draft["stats"] = pilot.new_stats(body.source, draft, body.test, body.elapsed, body.carry)
     draft["draft_id"] = uuid.uuid4().hex
+    _note_missed(draft, body.test)
+    return _with_dup_note(draft, say=True)
+
+
+_REPEAT_RE = re.compile(r"\b(pichl[ae]|pichhl[ae]|pichle|pichhle|last|purana|purane)\b.*\b(order|wala|wale|wali|jaisa|jaise|vala)\b"
+                        r"|\b(wahi|vahi|same)\s+(order|maal)\b")
+
+
+def _asks_repeat(text, draft):
+    """The party's last order, when the words ask for it again and name no item."""
+    from .textnorm import norm as _n
+    if not _REPEAT_RE.search(_n(text)) or draft["party"]["status"] != "ok":
+        return None
+    if any(ln.get("match") == "ok" for ln in draft["lines"]):
+        return None
+    return db.last_order(draft["party"]["party"]["code"])
+
+
+def _repeat_draft(o, source, test, elapsed=None, when=None):
+    """A party's earlier order as a NEW draft: same lines, a new delivery day,
+    checked and confirmed again. The old order is not touched."""
+    d = draft_from_order(o)
+    d["edit_of"] = None
+    d["repeat_of"] = o["id"]
+    d["delivery"] = when
+    d["heard"] = f"Order #{o['id']} ({o['party']}) dobara"
+    finish(d)
+    d["say"] = f"Pichla order #{o['id']}. {d['say']}"
+    d["stats"] = pilot.new_stats("repeat" if source != "upload" else source, d, test, elapsed)
+    d["draft_id"] = uuid.uuid4().hex
+    return _with_dup_note(d)
+
+
+class RepeatIn(BaseModel):
+    test: bool = False
+    elapsed: float | None = None
+
+
+@app.post("/api/orders/{order_id}/repeat")
+def order_repeat(order_id: int, body: RepeatIn):
+    o = db.get_order(order_id)
+    if not o:
+        raise HTTPException(404, "Order not found")
+    return _repeat_draft(o, "repeat", body.test, body.elapsed)
+
+
+def _with_dup_note(draft, say=False):
+    """Same party, an order saved in the last 6 hours with the same items: maybe
+    the same order came twice (a call and a WhatsApp note). Staff decide; the
+    order can still be saved."""
+    draft["dup_note"] = None
+    p = draft.get("party") or {}
+    codes = {ln["item"]["code"] for ln in draft.get("lines", []) if ln.get("item")}
+    if p.get("status") != "ok" or not codes:
+        return draft
+    from datetime import datetime as _dt, timedelta as _td
+    from .parser import IST
+    since = (_dt.now(IST) - _td(hours=6)).isoformat(timespec="seconds")
+    for o in db.recent_orders_for(p["party"]["code"], since):
+        if o["id"] in (draft.get("edit_of"), draft.get("repeat_of")) or o["status"] == "cancelled":
+            continue
+        same = [ln["name"] for ln in o["lines"] if ln["code"] in codes]
+        if same:
+            at = str(o["created_at"])[11:16]
+            draft["dup_note"] = (f"Dhyaan dein: {o['party']} ka order #{o['id']} ({at} baje) mein bhi "
+                                 f"{', '.join(same[:3])} hai. Wahi order dobara to nahi?")
+            if say:
+                draft["say"] = f"{draft['dup_note']} {draft['say']}"
+            break
     return draft
+
+
+def _note_missed(draft, test):
+    """Item names the app could not match for sure, for the 'not on the list' report.
+    Practice orders are not counted."""
+    if test:
+        return
+    words = [ln["item_text"] for ln in draft.get("lines", [])
+             if ln.get("match") in ("unknown", "unsure") and ln.get("item_text")]
+    if words:
+        db.note_missed(words)
 
 
 @app.post("/api/answer")
 def post_answer(body: AnswerIn):
     draft, action = answer(body.draft, body.text)
-    return {"draft": draft, "action": action}
+    return {"draft": _with_dup_note(draft), "action": action}
 
 
 @app.post("/api/orders")
@@ -513,6 +598,8 @@ def teach(body: TeachIn):
     if line is None:
         raise HTTPException(400, "Line nahi mili")
     learned, note = _learn(code, line.get("item_text"), "jodo") if body.learn else (False, None)
+    if line.get("item_text"):
+        db.missed_taught(line["item_text"], code)
     d = link_line(copy.deepcopy(body.draft), body.line_id, code)
     return {"draft": d, "learned": learned, "note": note}
 
@@ -549,6 +636,82 @@ def order_wrong(order_id: int, body: WrongIn):
     return o
 
 
+@app.post("/api/orders/{order_id}/checked")
+def order_checked(order_id: int):
+    """'Sahi tha': someone checked this order against what went out and it was right."""
+    o = db.mark_checked(order_id)
+    if not o:
+        raise HTTPException(404, "Order not found")
+    return o
+
+
+def _report_day(day):
+    from .parser import today as _today
+    if not day or day == "today":
+        return _today()
+    try:
+        return date.fromisoformat(day)
+    except ValueError:
+        raise HTTPException(400, "day must be today or YYYY-MM-DD")
+
+
+@app.get("/api/reports/loading")
+def report_loading(day: str | None = None, practice: int = 0):
+    """Loading sheet (pending orders due by that day, late ones included), what went
+    out that day per vehicle, and the late list."""
+    d = _report_day(day)
+    orders = db.list_orders(100000)
+    pr = bool(practice)
+    return {**reports.loading(orders, d, pr), "dispatched": reports.dispatched_on(orders, d, pr),
+            "late": reports.late(orders, d, pr)}
+
+
+@app.get("/api/reports/demand")
+def report_demand(days: int = 7, day: str | None = None, practice: int = 0):
+    if not 1 <= days <= 366:
+        raise HTTPException(400, "days 1 se 366 tak")
+    return reports.demand(db.list_orders(100000), _report_day(day), days, bool(practice))
+
+
+@app.get("/api/reports/missed")
+def report_missed():
+    return {"words": db.list_missed()}
+
+
+def _csv_reply(header, rows, name):
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(header)
+    for r in rows:
+        w.writerow([safe_cell(v) for v in r])
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/reports/{name}.csv")
+def report_csv(name: str, day: str | None = None, days: int = 7, practice: int = 0):
+    d = _report_day(day)
+    if name == "loading":
+        rep = report_loading(day, practice)
+        rows = [(r["code"], r["name"], r["total"], r["unit"], p["order_id"], p["party"], p["qty"], p["delivery_date"])
+                for r in rep["items"] for p in r["parties"]]
+        return _csv_reply(["item_code", "item_name", "total", "unit", "order_id", "party", "qty", "delivery_date"],
+                          rows, f"loading-{d.isoformat()}.csv")
+    if name == "late":
+        rows = [(o["id"], o["party"], o["delivery_date"], o["days_late"],
+                 "; ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in o["lines"]))
+                for o in reports.late(db.list_orders(100000), d, bool(practice))]
+        return _csv_reply(["order_id", "party", "delivery_date", "days_late", "lines"], rows, f"late-{d.isoformat()}.csv")
+    if name == "demand":
+        rep = report_demand(days, day, practice)
+        rows = [(r["code"], r["name"], r["unit"], r["total"], r["orders"]) for r in rep["items"]]
+        return _csv_reply(["item_code", "item_name", "unit", "total", "orders"], rows, f"demand-{days}d-{d.isoformat()}.csv")
+    if name == "missed":
+        rows = [(m["words"], m["times"], m["first_at"], m["last_at"], m["taught_code"] or "") for m in db.list_missed(5000)]
+        return _csv_reply(["words", "times", "first_at", "last_at", "taught_code"], rows, "not-on-list.csv")
+    raise HTTPException(404, "Report not found")
+
+
 def _baseline():
     raw = db.get_meta("baseline_seconds")
     return json.loads(raw) if raw else []
@@ -557,8 +720,10 @@ def _baseline():
 @app.get("/api/pilot")
 def pilot_numbers():
     base = _baseline()
-    out = pilot.summary(db.list_orders(100000), base)
+    orders = db.list_orders(100000)
+    out = pilot.summary(orders, base)
     out["baseline"] = base
+    out["scorecard"] = reports.scorecard(orders)
     return out
 
 
@@ -668,6 +833,13 @@ def dispatch_parse(body: DispatchTextIn):
             orders.append(o)
         if res["count"] and res["count"] != len(orders):
             return {"ok": False, "say": f"Aapne {res['count']} order kahe, par {len(orders)} number sune. Order number dobara bolein."}
+    elif res["all"] and p["status"] != "ok":
+        from .parser import today as _today
+        upto = _today().isoformat()
+        orders = sorted((o for o in db.list_orders_for_ui() if o["status"] == "confirmed" and o["delivery_date"] <= upto),
+                        key=lambda o: o["id"])
+        if not orders:
+            return {"ok": False, "say": "Aaj jaane wala koi order baaki nahi hai."}
     elif p["status"] == "ok":
         open_ = db.open_orders(p["party"]["code"])
         if not open_:

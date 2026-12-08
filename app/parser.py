@@ -556,10 +556,13 @@ def extract_rules(text: str, call: bool = False):
         party_res = {"status": "choose", "party": None, "options": named}
         party_tokens = {t for p in named for t in norm(p["name"]).split()} | party_tokens
     lines, last_item, fix_next = [], None, False
+    each = None  # "das das carton Lux aur Dettol": 10 carton of each item named after it
     for clause in clauses:
         toks = _tokens(clause)
         if not toks:
             continue
+        said = norm(clause).split()
+        doubled = any(w == said[k - 1] and (w.isdigit() or w in WORD_TO_NUM) for k, w in enumerate(said) if k)
         raw = _tokens(clause, collapse=False)
         if _dropped_item(raw, lines):  # "Dettol rehne do", "Tide mat bhejo", "surf nahi chahiye"
             continue
@@ -643,7 +646,8 @@ def extract_rules(text: str, call: bool = False):
             if named_item and match_item(" ".join(named_item))["status"] == "ok" and not _is_bargain(toks) \
                     and not (_QUESTION_WORDS | _ASKING | _NOT_WORDS) & set(toks) and not _already_listed(named_item, lines):
                 lines.append({"heard": " ".join(toks), "item_text": " ".join(named_item),
-                              "qty_values": [], "unit": None, "note": None})
+                              "qty_values": list(each["values"]) if each else [],
+                              "unit": each["unit"] if each else None, "note": None})
             continue
         if _is_bargain(toks) and not _condition(toks) and not any(
                 _clean_item(toks[q["end"]:]) or _REF & set(toks) for _, q in spans):
@@ -657,6 +661,7 @@ def extract_rules(text: str, call: bool = False):
                 prev["unit"] = prev["unit"] or q["unit"]
                 prev["heard"] += " / " + " ".join(toks)
                 continue
+        each = spans[0][1] if doubled and not long_call and len(spans) == 1 else None
         cond = _condition(toks)
         for n, (start, q) in enumerate(spans):
             stop = spans[n + 1][0] if n + 1 < len(spans) else len(toks)
@@ -852,4 +857,10 @@ def parse_dispatch(text: str):
             mode = m
             break
     nums = find_order_numbers(text)
-    return {"party": party_res, "mode": mode, "order_nos": nums["numbers"], "count": nums["count"]}
+    words = set(t.split())
+    every = bool(words & _ALL_WORDS) and bool(words & _ORDER_WORDS)  # "aaj ke saare order truck se"
+    return {"party": party_res, "mode": mode, "order_nos": nums["numbers"], "count": nums["count"], "all": every}
+
+
+_ALL_WORDS = {norm(w) for w in ["saare", "sare", "saara", "sara", "sab", "sabhi", "sabhee", "all", "poore", "pure"]}
+_ORDER_WORDS = {norm(w) for w in ["order", "orders", "aadar", "ordar", "maal"]}

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 from .parser import IST, today
 
-SOURCES = ("mic", "upload", "transcript", "typed")
+SOURCES = ("mic", "upload", "transcript", "typed", "repeat")
 
 
 MAX_ELAPSED = 1800  # 30 min: anything longer is a tab left open, not order time

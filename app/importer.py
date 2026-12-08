@@ -148,7 +148,7 @@ def _aliases(name, extra):
     split = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)  # "VectusTank Cool" is said "vectus tank cool"
     extra = ([split] if split != name else []) + list(extra)
     for n, a in enumerate([name] + [x for e in extra for x in re.split(r"[|,]", e)]):
-        a = _key(a)
+        a = " ".join(t for t in _key(a).split() if any(ch.isalnum() for ch in t))  # "Ram & Sons" -> "ram", not "ram &"
         if a and a not in seen and len(a) <= 60 and (n == 0 or _spoken(a)):
             seen.add(a)
             out.append(a)

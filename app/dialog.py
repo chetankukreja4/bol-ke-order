@@ -62,13 +62,16 @@ def _refresh_line(line):
     return line
 
 
-def _merge_repeats(lines):
+def _merge_repeats(lines, merged=None):
     """On a call the shop repeats the order back ("10 carton Lux, theek hai").
-    The same item with the same quantity and unit is one line, not two."""
+    The same item with the same quantity and unit is one line, not two.
+    Lines kept as one are added to `merged`, so a spoken order can say so."""
     out, seen = [], {}
     for ln in lines:
         key = (ln["item"]["code"], ln["qty"]) if ln["item"] and ln["qty"] is not None else None
         if key and key in seen and (ln["unit"] == seen[key] or not ln["heard_unit"]):
+            if merged is not None and ln["item"]["name"] not in [m["item"]["name"] for m in merged]:
+                merged.append(ln)
             continue  # same item + qty; a repeat without a unit ("6 Parle-G") counts too
         if key:
             seen[key] = ln["unit"]
@@ -83,13 +86,25 @@ def build_draft(transcript: str, call: bool = False):
         "party": {"status": data["party"]["status"], "party": data["party"]["party"],
                   "options": data["party"]["options"]},
         "delivery": data["delivery"],
-        "lines": _merge_repeats([make_line(r) for r in data["lines"]]),
+        "lines": _merge_repeats([make_line(r) for r in data["lines"]], merged := []),
         "notice": None,
         "warning": TWO_PARTIES if data.get("two_parties") else None,
     }
     if not draft["lines"]:
         draft["notice"] = "unclear"
-    return finish(draft)
+    finish(draft)
+    if merged and not call:  # a call repeats things back; a spoken order said twice may mean double
+        ln = merged[0]
+        q = _num_text(ln["qty"])
+        note = (f"{_short(ln['item']['name'])} {q} {ln['unit'] or ''} do baar suna, ek line rakhi. "
+                f"{_num_text(ln['qty'] * 2)} chahiye to '{_short(ln['item']['name'])} {_num_text(ln['qty'] * 2)} kar do' bolein.")
+        draft["repeat_note"] = " ".join(note.split())
+        draft["say"] = f"{draft['repeat_note']} {draft['say']}"
+    return draft
+
+
+def _num_text(v):
+    return str(int(v)) if float(v).is_integer() else str(v)
 
 
 # ------------------------------------------------------------- questions

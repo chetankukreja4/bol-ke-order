@@ -142,3 +142,24 @@ def busy(orders, day: date, days=30, practice=False):
             "exported": sum(1 for o in live if o.get("busy_exported_at")),
             "entered": sum(1 for o in live if o.get("busy_entered_at")),
             "not_exported": not_exported, "waiting": waiting, "fix": fix}
+
+
+def usual_items(orders, skip_codes=(), practice=False, top=4, min_orders=2):
+    """What this party orders again and again (in at least `min_orders` of its
+    orders), most often first, leaving out items already in the new order. Only a
+    reminder for staff to ask "aur ye bhi chahiye?": nothing is added on its own."""
+    real = [o for o in orders if _real(o, practice)]
+    seen = {}
+    for o in real:
+        for ln in o["lines"]:
+            if ln["code"] in skip_codes:
+                continue
+            r = seen.setdefault(ln["code"], {"code": ln["code"], "name": ln["name"], "unit": ln["unit"],
+                                             "orders": set(), "last_qty": ln["qty"], "last_id": o["id"]})
+            r["orders"].add(o["id"])
+            if o["id"] > r["last_id"]:  # the newest order's qty and unit
+                r.update(last_qty=ln["qty"], unit=ln["unit"], last_id=o["id"])
+    rows = [{"code": r["code"], "name": r["name"], "unit": r["unit"], "orders": len(r["orders"]),
+             "last_qty": r["last_qty"]} for r in seen.values() if len(r["orders"]) >= min_orders]
+    rows.sort(key=lambda r: (-r["orders"], r["name"].lower()))
+    return {"orders": len(real), "items": rows[:top]}

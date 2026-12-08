@@ -424,6 +424,7 @@ def _with_dup_note(draft, say=False):
     order can still be saved."""
     draft["dup_note"] = None
     draft["dup_of"] = None
+    _with_usual(draft)
     p = draft.get("party") or {}
     codes = {ln["item"]["code"] for ln in draft.get("lines", []) if ln.get("item")}
     if p.get("status") != "ok" or not codes:
@@ -444,6 +445,27 @@ def _with_dup_note(draft, say=False):
             if say:
                 draft["say"] = f"{draft['dup_note']} {draft['say']}"
             break
+    return draft
+
+
+USUAL_DAYS = 90
+
+
+def _with_usual(draft):
+    """Items this party orders again and again (last 90 days) that are not in the
+    new order: shown so staff can ask "aur ye bhi?". Never added on their own."""
+    draft["usual"] = None
+    p = draft.get("party") or {}
+    if p.get("status") != "ok":
+        return draft
+    from datetime import datetime as _dt, timedelta as _td
+    from .parser import IST
+    since = (_dt.now(IST) - _td(days=USUAL_DAYS)).isoformat(timespec="seconds")
+    codes = {ln["item"]["code"] for ln in draft.get("lines", []) if ln.get("item")}
+    mine = [o for o in db.recent_orders_for(p["party"]["code"], since)
+            if o["id"] not in (draft.get("edit_of"), draft.get("repeat_of"))]
+    u = reports.usual_items(mine, codes, practice=bool((draft.get("stats") or {}).get("test")))
+    draft["usual"] = u["items"] or None
     return draft
 
 

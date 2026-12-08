@@ -20,3 +20,8 @@ def test_compose_passes_the_pin_and_keeps_caddy_optional():
 def test_caddyfile_proxies_to_the_app():
     s = (ROOT / "Caddyfile").read_text(encoding="utf-8")
     assert "{$BKO_DOMAIN}" in s and "reverse_proxy bol-ke-order:8000" in s
+
+
+def test_ci_workflow_is_valid_yaml():
+    w = yaml.safe_load((ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
+    assert {"pytest", "compose"} <= set(w["jobs"])  # a broken file silently runs no CI at all

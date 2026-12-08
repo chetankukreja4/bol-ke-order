@@ -18,14 +18,16 @@ MAX_ROWS = 20000
 HEADER_SCAN = 10
 
 ITEM_COLS = {
-    "name": ["name", "item name", "item", "particulars"],
-    "code": ["code", "item code"],
-    "unit": ["unit", "main unit", "units", "uom"],
+    "name": ["name", "item name", "item", "particulars", "naam", "item ka naam", "saamaan", "saman", "maal",
+             "नाम", "आइटम", "सामान", "माल"],
+    "code": ["code", "item code", "कोड"],
+    "unit": ["unit", "main unit", "units", "uom", "ikai", "ikaai", "इकाई", "यूनिट"],
     "group": ["group", "item group", "parent group", "under"],
     "aliases": ["aliases", "spoken names", "alias", "print name"],
 }
 PARTY_COLS = {
-    "name": ["name", "account name", "party name", "particulars"],
+    "name": ["name", "account name", "party name", "particulars", "naam", "party", "party ka naam",
+             "नाम", "पार्टी", "पार्टी का नाम"],
     "group": ["group", "parent group", "under"],
     "aliases": ["aliases", "spoken names", "alias", "print name"],
 }
@@ -57,7 +59,11 @@ def _grid(filename, data):
                 break
             except UnicodeDecodeError:
                 continue
-        return [[_cell(c) for c in row] for row in csv.reader(io.StringIO(text))]
+        try:  # Excel in many countries saves CSV with ";" (or a tab) between columns
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;	|")
+        except csv.Error:
+            dialect = csv.excel
+        return [[_cell(c) for c in row] for row in csv.reader(io.StringIO(text), dialect)]
     if name.endswith(".xlsx"):
         import openpyxl
         try:
@@ -77,7 +83,7 @@ def _grid(filename, data):
 def read_table(filename, data):
     """Rows as {lower-cased header: text}, starting under the header row."""
     grid = _grid(filename, data)
-    names = set(ITEM_COLS["name"]) | {"account name", "party name"}
+    names = set(ITEM_COLS["name"]) | set(PARTY_COLS["name"])
     for i, row in enumerate(grid[:HEADER_SCAN]):
         heads = [_key(c) for c in row]
         if names & set(heads):
@@ -106,6 +112,18 @@ def _pick(row, names):
 def _unit(text):
     w = _key(text)
     return unit_from_word(w) or (w.endswith("s") and unit_from_word(w[:-1])) or "piece"
+
+
+def unknown_units(rows):
+    """Unit words in the file the app does not know, with how many rows have each.
+    Those rows are loaded as 'piece': the preview says so, so staff can fix the file."""
+    out = {}
+    for row in rows:
+        raw = _pick(row, ITEM_COLS["unit"])
+        w = _key(raw)
+        if w and not (unit_from_word(w) or (w.endswith("s") and unit_from_word(w[:-1]))):
+            out[raw] = out.get(raw, 0) + 1
+    return out
 
 
 def _group(text):
@@ -167,11 +185,14 @@ def to_items(rows, existing=()):
             continue
         names.add(name.lower())
         raw = _pick(row, ITEM_COLS["code"])
-        code = old.get(name.lower()) if not raw else None
-        code = code or _code(raw, used, "I")
+        want = re.sub(r"\s+", "", raw or "").upper()
+        mine = old.get(name.lower())
+        # the same file again: the item keeps its code (it is "used" only by itself)
+        code = mine if mine and (not raw or want == mine) else _code(raw, used - ({mine} if mine else set()), "I")
         used.add(code)
+        note = f"code {want} pehle se kisi aur item ka hai, isko {code} diya" if raw and want != code else None
         items.append({
-            "code": code, "name": name,
+            "code": code, "name": name, **({"note": note} if note else {}),
             "unit": _unit(_pick(row, ITEM_COLS["unit"])),
             "group": _group(_pick(row, ITEM_COLS["group"])),
             "aliases": _aliases(name, [row.get(c, "") for c in ITEM_COLS["aliases"]]),

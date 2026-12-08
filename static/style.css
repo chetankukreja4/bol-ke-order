@@ -390,6 +390,10 @@ h2.saved { margin: 0 0 6px; font-size: clamp(30px, 4.5vw, 44px); color: var(--in
 .split .btn { width: 100%; }
 .head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
 .pill.queue { background: var(--warn); border-color: var(--q-line); color: var(--warn-ink); }
+.badge.practice { background: transparent; border-style: dashed; }
+#parchi .void { border: 2px solid var(--red); color: var(--red); font-weight: 700; text-align: center; padding: 6px; margin-bottom: 8px; letter-spacing: .5px; }
+#parchi .void.practice { border-style: dashed; }
+@media print { #parchi .void { color: #000; border-color: #000; } }
 .badge.cancelled { background: transparent; color: var(--red); border-color: var(--red); }
 @media (max-width: 720px) { .head-actions { max-width: 50%; } .head-actions .btn { font-size: 12px; min-height: 40px; padding: 6px 10px; } }
 .seg button { white-space: nowrap; }

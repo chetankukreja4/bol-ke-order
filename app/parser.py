@@ -283,18 +283,41 @@ def _inline_fix(toks):
     return q2
 
 
+_SWAP_PHRASES = [(norm(p).split(), False) for p in ["ki jagah", "ke jagah", "ki jageh", "ke badle", "ki badle",
+                                                     "ki bajaye", "ke bajaye", "ke bajay"]] +                 [(norm("instead of").split(), True)]
+
+
+def _code(words):
+    return (match_item(" ".join(words)).get("item") or {}).get("code") if words else None
+
+
 def _item_swap(toks, lines):
-    """'Lux nahi Dettol' / 'Lux nahi, Dettol' right after a Lux line: that line's item changes."""
+    """'Lux nahi Dettol' right after a Lux line, or 'Lux ki jagah Dettol' / 'Dettol instead of Lux'
+    about any line said before: that line's item changes. Returns (line, new item words) or None."""
+    if not lines or any(parse_number_at(toks, n)[0] is not None for n in range(len(toks))):
+        return None
+    for phrase, flip in _SWAP_PHRASES:
+        k = next((k for k in range(1, len(toks) - len(phrase)) if toks[k:k + len(phrase)] == phrase), None)
+        if k is None:
+            continue
+        old, new = _clean_item(toks[:k]), _clean_item(toks[k + len(phrase):])
+        if flip:
+            old, new = new, old
+        was = _code(old)
+        if not was or not new or match_item(" ".join(new))["status"] != "ok":
+            return None
+        line = next((ln for ln in reversed(lines) if _code(ln["item_text"].split()) == was), None)
+        return (line, new) if line else None
     k = next((n for n, t in enumerate(toks) if t in _NOT_WORDS), None)
-    if not k or not lines:
+    if not k:
         return None
     old, new = _clean_item(toks[:k]), _clean_item(toks[_fix_markers(toks, k):])
-    if not old or not new or any(parse_number_at(toks, n)[0] is not None for n in range(len(toks))):
+    if not old or not new:
         return None
     was, now = match_item(" ".join(old)), match_item(" ".join(new))
     prev = match_item(lines[-1]["item_text"])
     if was["status"] == "ok" and now["status"] == "ok" and prev["item"] and prev["item"]["code"] == was["item"]["code"]:
-        return new
+        return lines[-1], new
     return None
 
 
@@ -310,6 +333,35 @@ def stated_quantities(text: str):
         else:
             i += 1
     return out
+
+
+_PIECE_RE = re.compile(r"[^,;!?\n।]+[,;!?\n।]*")
+
+
+def without_price_talk(text: str) -> str:
+    """What was heard, minus the bits about rate, discount, money or fare: prices are never
+    stored, not even inside the saved words. "10 carton Lux, discount 2 percent dena, kal"
+    is kept as "10 carton Lux, kal"."""
+    keep = []
+    for piece in _PIECE_RE.findall(text or ""):
+        body = piece.rstrip(",;!?\n। ")
+        tail = piece[len(body):]
+        words = body.split()
+        price = [_is_bargain(norm(w).split()) or "%" in w or "₹" in w for w in words]
+        if not any(price):
+            keep.append(piece)
+            continue
+        num = [parse_number_at(norm(w).split(), 0)[0] is not None if norm(w) else False for w in words]
+        for k in range(len(words)):  # "500 rupaye", "2 percent", "rate 490": the number goes with the price word
+            if num[k] and ((k > 0 and price[k - 1]) or (k + 1 < len(words) and price[k + 1])):
+                price[k] = True
+        rest = [w for w, p in zip(words, price) if not p]
+        if any(num[k] and not price[k] for k in range(len(words))):  # still an order line: "10 carton Lux"
+            keep.append(" ".join(rest) + tail)
+    out = ""
+    for k in keep:
+        out += k if not out or out[-1].isspace() else " " + k.lstrip()
+    return re.sub(r"[,;\s]+$", "", out.strip())
 
 
 def _is_bargain(toks):
@@ -509,7 +561,7 @@ def extract_rules(text: str, call: bool = False):
         if not toks:
             continue
         raw = _tokens(clause, collapse=False)
-        if long_call and _dropped_item(raw, lines):  # "Dettol rehne do", "Tide mat bhejo"
+        if _dropped_item(raw, lines):  # "Dettol rehne do", "Tide mat bhejo", "surf nahi chahiye"
             continue
         if long_call and _TOTAL_WORDS & set(raw) and lines:
             # "to chhah se total baarah ho gaye": the line before now comes to the total
@@ -551,9 +603,10 @@ def extract_rules(text: str, call: bool = False):
                 lines[-1]["heard"] += " / " + " ".join(raw)
                 continue
         swap = _item_swap(raw, lines)
-        if swap:  # "10 carton Lux, Lux nahi Dettol": the line before is Dettol
-            lines[-1]["item_text"] = " ".join(swap)
-            lines[-1]["heard"] += " / " + " ".join(raw)
+        if swap:  # "10 carton Lux, Lux nahi Dettol" / "Lux ki jagah Dettol": that line is now Dettol
+            line, new = swap
+            line["item_text"] = " ".join(new)
+            line["heard"] += " / " + " ".join(raw)
             continue
         fix = _inline_fix(raw) if lines else None
         if fix:  # "10 carton Lux, 10 nahi 12": the line before is 12, no new line

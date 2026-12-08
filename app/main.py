@@ -41,7 +41,7 @@ from . import db, stt
 from . import catalog
 from .catalog import CATALOG, GROUP_LABEL, GROUP_WORDS, PARTIES, UNITS
 from .dialog import answer, build_draft, draft_from_order, link_line, remove_line, validate_for_save
-from .parser import is_cancel, is_confirm, parse_dispatch, split_joined_number
+from .parser import is_cancel, is_confirm, parse_dispatch, split_joined_number, without_price_talk
 from .transcript import clean_transcript, looks_like_transcript
 from .samples import TEST_PHRASES
 from . import importer, pilot, tts
@@ -293,12 +293,14 @@ async def items_import(file: UploadFile = File(...), commit: int = 0, add: int =
         skipped += [{"row": None, "name": i["name"], "reason": "pehle se list mein hai"}
                     for i in items if i["name"].strip().lower() in have]
         items = [i for i in items if i["name"].strip().lower() not in have]
+    notes = [f"{i['name']}: {i.pop('note')}" for i in items if i.get("note")]
     done = bool(commit) and bool(items)
     if done:
         db.replace_items(([dict(i, aliases=list(i["aliases"])) for i in catalog.CATALOG] if add else []) + items)
         catalog.replace_items(db.list_items())
     reply = _import_reply(rows, items, skipped, done)
     reply["unknown_units"] = importer.unknown_units(rows)  # loaded as "piece"; shown in the preview
+    reply["code_notes"] = notes  # a code in the file that another item already has
     return reply
 
 
@@ -384,7 +386,7 @@ def create_order(body: DraftIn):
         ln["item"]["name"] = catalog.ITEMS_BY_CODE[ln["item"]["code"]]["name"]
         q = float(ln["qty"])  # checked above: a real number, never "10" as text
         ln["qty"] = int(q) if q.is_integer() else q
-    d["heard"] = str(d.get("heard") or "")[:5000]
+    d["heard"] = without_price_talk(str(d.get("heard") or "")[:5000])  # prices and discounts are never stored
     if d.get("edit_of") is not None:  # an edited order keeps its number
         o = db.get_order(int(d["edit_of"]))
         if not o:
@@ -392,6 +394,8 @@ def create_order(body: DraftIn):
         if o["status"] != "confirmed":
             raise HTTPException(409, f"Order {o['id']} ab badal nahi sakta ({o['status']})")
         saved = db.update_order(o["id"], d)
+        if saved is None:  # cancelled or dispatched from another phone a moment ago
+            raise HTTPException(409, f"Order {o['id']} ab badal nahi sakta (abhi kisi aur ne badla)")
     else:
         saved = db.save_order(d)
     # Staff picked the item for a line the app was not sure about, then said "haan pakka":
@@ -420,7 +424,10 @@ def order_cancel(order_id: int):
         raise HTTPException(404, "Order not found")
     if o["status"] != "confirmed":
         raise HTTPException(409, f"Order {order_id} cancel nahi ho sakta ({o['status']})")
-    return db.cancel_order(order_id)
+    done = db.cancel_order(order_id)
+    if done is None:
+        raise HTTPException(409, f"Order {order_id} cancel nahi ho sakta (abhi kisi aur ne badla)")
+    return done
 
 
 @app.get("/api/orders")
@@ -439,8 +446,9 @@ def _csv(rows):
     w.writerow(["order_id", "party", "item_code", "item_name", "quantity", "unit", "delivery_date", "status"])
     for o in rows:
         for ln in o["lines"]:
+            status = o["status"] + (" (practice)" if (o.get("stats") or {}).get("test") else "")
             w.writerow([safe_cell(v) for v in (o["id"], o["party"], ln["code"], ln["name"], ln["qty"], ln["unit"],
-                                               o["delivery_date"], o["status"])])
+                                               o["delivery_date"], status)])
     buf.seek(0)
     return buf
 
@@ -700,7 +708,11 @@ def dispatch(order_id: int, body: DispatchIn):
         raise HTTPException(409, f"Order {order_id} cancel ho chuka hai")
     if o["status"] != "confirmed":
         raise HTTPException(409, f"Order {order_id} pehle hi {o['dispatch_mode'] or ''} se ja chuka hai")
-    return db.mark_dispatched(order_id, body.mode)
+    done = db.mark_dispatched(order_id, body.mode)
+    if done is None:  # another phone dispatched or cancelled it between the check and now
+        o = db.get_order(order_id)
+        raise HTTPException(409, f"Order {order_id} ab {o['status'] if o else 'nahi'} hai, dispatch nahi hua")
+    return done
 
 
 @app.delete("/api/orders/{order_id}/wrong")

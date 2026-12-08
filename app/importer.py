@@ -185,11 +185,14 @@ def to_items(rows, existing=()):
             continue
         names.add(name.lower())
         raw = _pick(row, ITEM_COLS["code"])
-        code = old.get(name.lower()) if not raw else None
-        code = code or _code(raw, used, "I")
+        want = re.sub(r"\s+", "", raw or "").upper()
+        mine = old.get(name.lower())
+        # the same file again: the item keeps its code (it is "used" only by itself)
+        code = mine if mine and (not raw or want == mine) else _code(raw, used - ({mine} if mine else set()), "I")
         used.add(code)
+        note = f"code {want} pehle se kisi aur item ka hai, isko {code} diya" if raw and want != code else None
         items.append({
-            "code": code, "name": name,
+            "code": code, "name": name, **({"note": note} if note else {}),
             "unit": _unit(_pick(row, ITEM_COLS["unit"])),
             "group": _group(_pick(row, ITEM_COLS["group"])),
             "aliases": _aliases(name, [row.get(c, "") for c in ITEM_COLS["aliases"]]),

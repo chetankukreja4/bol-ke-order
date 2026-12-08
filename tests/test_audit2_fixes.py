@@ -72,3 +72,90 @@ def test_hindi_headers_are_read(head):
 
 def test_a_one_column_csv_still_reads():
     assert len(importer.read_table("p.csv", "Name\nAurora Traders\nGupta Kirana\n".encode())) == 2
+
+
+# ---- second review (8 Dec, pasted): one test each
+
+
+@pytest.fixture
+def sample_items():
+    from app import catalog, db
+    yield
+    db.replace_items([dict(i, aliases=list(i["aliases"])) for i in catalog.SAMPLE_ITEMS])
+    catalog.replace_items(db.list_items())
+
+
+def _import_items(csv_text, q="commit=1"):
+    return client.post(f"/api/items/import?{q}", files={"file": ("i.csv", csv_text.encode(), "text/csv")}).json()
+
+
+def _codes():
+    return {i["name"]: i["code"] for i in client.get("/api/items").json()}
+
+
+def test_the_same_item_file_again_keeps_its_codes(sample_items):
+    """Test Elbow was EL77, then I001 after the same file was imported again."""
+    f = "Code,Name,Unit\nEL77,Test Elbow,piece\n,Test Tee,piece\n"
+    assert _import_items(f)["committed"]
+    first = _codes()
+    assert first["Test Elbow"] == "EL77"
+    r = _import_items(f)
+    assert r["committed"] and r["code_notes"] == []
+    assert _codes() == first
+
+
+def test_a_code_that_belongs_to_another_item_is_shown(sample_items):
+    _import_items("Code,Name,Unit\nEL77,Test Elbow,piece\n")
+    r = _import_items("Code,Name,Unit\nEL77,Test Elbow,piece\nEL77,Test Bend,piece\n", "")
+    assert any("Test Bend" in n and "EL77" in n for n in r["code_notes"])
+    assert {i["name"]: i["code"] for i in r["sample"]}["Test Elbow"] == "EL77"
+
+
+def _save(text, test=False):
+    d = client.post("/api/parse", json={"text": text, "source": "typed", "test": test}).json()
+    assert d["ready"], d
+    return client.post("/api/orders", json={"draft": d}).json()
+
+
+def test_a_practice_order_stays_out_of_the_busy_csv():
+    real, practice = _save("ABC ko 3 carton lux kal"), _save("ABC ko 4 carton dettol kal", test=True)
+    day = client.get("/api/orders.csv?day=today").text
+    assert f"\n{real['id']}," in day and f"\n{practice['id']}," not in day
+    review = client.get("/api/orders.csv").text
+    assert any(ln.startswith(f"{practice['id']},") and "(practice)" in ln for ln in review.splitlines())
+
+
+def test_dispatch_after_another_phone_cancelled_is_refused():
+    """The check and the write were apart: a cancelled order could become dispatched."""
+    from app import db
+    o = _save("ABC ko 5 carton lux kal")
+    db.cancel_order(o["id"])  # the other phone, after this one read "confirmed"
+    assert db.mark_dispatched(o["id"], "tempo") is None
+    assert db.get_order(o["id"])["status"] == "cancelled"
+    assert client.post(f"/api/orders/{o['id']}/dispatch", json={"mode": "tempo"}).status_code == 409
+
+
+def test_cancel_and_edit_after_dispatch_are_refused_by_the_database():
+    from app import db
+    o = _save("ABC ko 6 carton lux kal")
+    assert db.mark_dispatched(o["id"], "truck")["status"] == "dispatched"
+    assert db.cancel_order(o["id"]) is None
+    d = client.get(f"/api/orders/{o['id']}/draft")
+    assert d.status_code == 409
+
+
+def test_discount_talk_is_not_saved_in_the_heard_words():
+    """'prices and discounts are never stored': the heard text kept 'discount 2 percent'."""
+    o = _save("ABC ko 10 carton lux, discount 2 percent dena, kal")
+    assert "discount" not in o["heard_text"] and "percent" not in o["heard_text"]
+    assert "10 carton lux" in o["heard_text"].lower()
+
+
+@pytest.mark.parametrize("said,kept", [
+    ("10 carton lux 500 rupaye wala, aur 5 surf. kal bhejna", "10 carton lux wala, aur 5 surf. kal bhejna"),
+    ("Gupta ko 5 bori, rate kya hai? kal", "Gupta ko 5 bori, kal"),
+    ("ABC ko 10 carton lux kal", "ABC ko 10 carton lux kal"),
+])
+def test_price_words_leave_the_order_words(said, kept):
+    from app.parser import without_price_talk
+    assert without_price_talk(said) == kept

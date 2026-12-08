@@ -308,6 +308,12 @@ function bindMic(btn, { onInterim, onResult }) {
   const lost = (e) => { if (ctl && mode === 'hold' && e.pointerId === pid) setMode('lock'); };
   btn.addEventListener('pointercancel', lost);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  // keyboard (laptop at the counter): Enter or Space starts recording locked on, the same key stops it
+  btn.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+    e.preventDefault();
+    if (ctl) finish(); else begin('lock');
+  });
   return { listen: () => { if (!ctl) begin('auto'); }, busy: () => !!ctl, stop: finish };
 }
 
@@ -487,7 +493,12 @@ async function saveOrder() {
   } catch (e) {
     if (e.network && state.draft?.draft_id && state.draft.edit_of == null) {
       // keep it on the phone; it is sent when the network is back
-      writeQueue([...readQueue().filter((x) => x.draft.draft_id !== state.draft.draft_id), { draft: state.draft, at: Date.now() }]);
+      const kept = writeQueue([...readQueue().filter((x) => x.draft.draft_id !== state.draft.draft_id), { draft: state.draft, at: Date.now() }]);
+      if (!kept) { // phone storage full or blocked: the order stays on screen, never lost
+        toast('Network nahi hai, aur phone mein bhi nahi rakh paaye. Order abhi save nahi hua, dobara dabayein.', 6000);
+        $('cfConfirm').disabled = false;
+        return;
+      }
       toast('Network nahi hai. Order phone mein rakha hai, network aate hi save ho jayega.', 5000);
       state.draft = null; state.blob = null; state.startedAt = null;
       show('order');
@@ -508,7 +519,9 @@ function renderDone(viewOnly) {
   $('dnNew').onclick = viewOnly ? () => show('orders') : () => { state.draft = null; state.blob = null; state.startedAt = null; show('order'); };
   const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}</td></tr>`).join('');
     const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  $('parchi').innerHTML = `<h2>PARCHI #${o.id}</h2>
+  const gone = o.status === 'cancelled' ? '<div class="void">CANCELLED · ye maal mat bhejo</div>' : '';
+  const practice = o.stats?.test ? '<div class="void practice">PRACTICE ORDER · asli nahi</div>' : '';
+  $('parchi').innerHTML = `${gone}${practice}<h2>PARCHI #${o.id}</h2>
     <div class="meta"><span><b>${esc(o.party)}</b></span><span>Delivery: <b>${esc(longDate(o.delivery_date))}</b></span></div>
     <div class="meta"><small>Order taken ${esc(created)}</small>${o.dispatch_mode ? `<small>Sent by ${esc(o.dispatch_mode)}</small>` : ''}</div>
     <table><tr><th>#</th><th>Item</th><th>Qty</th></tr>${rows}</table>`;
@@ -530,7 +543,8 @@ function renderDone(viewOnly) {
 // Parchi as plain text for WhatsApp (the shop picks the contact in WhatsApp).
 function parchiText(o) {
   const lines = o.lines.map((l, i) => `${i + 1}. ${l.name} — ${l.qty} ${l.unit}`).join('\n');
-  return `*Parchi #${o.id}*\n${o.party}\nDelivery: ${longDate(o.delivery_date)}\n\n${lines}\n\n— Bol-ke-Order`;
+  const top = o.status === 'cancelled' ? '*CANCELLED — ye maal mat bhejo*\n' : (o.stats?.test ? '*PRACTICE ORDER — asli nahi*\n' : '');
+  return `${top}*Parchi #${o.id}*\n${o.party}\nDelivery: ${longDate(o.delivery_date)}\n\n${lines}\n\n— Bol-ke-Order`;
 }
 
 // Edit: the saved order comes back to "Check the order"; voice or taps change it; Confirm saves under the same number.
@@ -556,7 +570,12 @@ async function cancelOrder(o) {
 // and is sent when the network is back. The draft id stops it being saved twice.
 const QUEUE_KEY = 'bko-queue';
 const readQueue = () => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (_) { return []; } };
-const writeQueue = (q) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (_) {} renderQueuePill(); };
+const writeQueue = (q) => { // true only when the phone really kept it
+  let ok = false;
+  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); ok = localStorage.getItem(QUEUE_KEY) === JSON.stringify(q); } catch (_) {}
+  renderQueuePill();
+  return ok;
+};
 function renderQueuePill() {
   const q = readQueue();
   const stuck = q.filter((x) => x.error);
@@ -647,7 +666,7 @@ async function loadPilot() {
     tile(`${p.today} / ${p.orders}`, 'Orders (aaj / kul)'),
     tile(fmtSec(p.median_seconds), 'App: order shuru se pakka (median)'),
     tile(fmtSec(p.baseline_median), 'Pehle: parchi + Busy (median)'),
-    tile(fmtPct(p.pct_right_after_save), 'Save ke baad sahi nikle'),
+    tile(fmtPct(p.pct_right_after_save), `Galti report nahi hui (${p.orders} mein se; "Galat nikla" se ginti)`),
     tile(fmtPct(p.pct_no_questions), 'Bina sawaal ke pakke'),
     tile(p.corrections_per_order ?? '–', 'Sudhaar per order'),
   ].join('');
@@ -708,21 +727,20 @@ async function doDispatch() {
   if (!r?.orders?.length) return;
   const box = $('dispatchBox');
   box.classList.remove('hidden');
-  const sent = [];
-  try {
-    for (const ord of r.orders) { // one truck can carry several orders
-      sent.push(await post(`/api/orders/${ord.id}/dispatch`, { mode: r.mode }));
-    }
-  } catch (e) {
-    toast(e.network ? 'Network nahi hai, dobara dabayein' : e.message);
+  const sent = [], failed = [];
+  for (const ord of r.orders) { // one truck can carry several orders; one failing does not stop the rest
+    try { sent.push(await post(`/api/orders/${ord.id}/dispatch`, { mode: r.mode })); }
+    catch (e) { failed.push({ ord, why: e.network ? 'network nahi' : e.message, retry: !!e.network }); }
   }
-  if (sent.length) {
-    const ids = sent.map((o) => `#${o.id}`).join(', ');
-    box.innerHTML = `<b>✔ Order ${esc(ids)} dispatched by ${esc(sent[0].dispatch_mode)} on ${esc(sent[0].dispatch_date)}.</b>`;
-    speak(sent.length > 1 ? `${sent.length} order dispatch ho gaye.` : `Order ${sent[0].id} dispatch ho gaya.`);
-    // keep any that failed, so "Haan pakka" again retries only those
-    state.dispatch = sent.length < r.orders.length ? { ...r, orders: r.orders.slice(sent.length) } : null;
-  }
+  const okLine = sent.length ? `<b>✔ Order ${esc(sent.map((o) => `#${o.id}`).join(', '))} dispatched by ${esc(sent[0].dispatch_mode)} on ${esc(sent[0].dispatch_date)}.</b>` : '';
+  const badLine = failed.length ? `<div class="status bad">✖ Nahi gaye: ${failed.map((f) => `#${esc(f.ord.id)} (${esc(f.why)})`).join(', ')}</div>` : '';
+  const again = failed.filter((f) => f.retry).map((f) => f.ord);
+  box.innerHTML = okLine + badLine + (again.length ? `<div class="actions"><button class="btn" id="dsRetry">Baaki ${again.length} order dobara bhejo</button></div>` : '');
+  // only the ones that failed on the network are worth retrying ("Haan pakka" again, or the button)
+  state.dispatch = again.length ? { ...r, orders: again } : null;
+  if (again.length) $('dsRetry').onclick = doDispatch;
+  if (sent.length) speak(sent.length > 1 ? `${sent.length} order dispatch ho gaye.` : `Order ${sent[0].id} dispatch ho gaya.`);
+  else if (failed.length) toast(failed[0].why, 4000);
   loadOrders();
 }
 
@@ -749,7 +767,7 @@ const MODES = ['rickshaw', 'tempo', 'truck', 'auto', 'self pickup'];
 // Today's date in India (IST), from the phone's clock: YYYY-MM-DD.
 const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const orderSummary = (o) => o.lines.map((l) => `${esc(l.qty)} ${esc(l.unit)} ${esc(l.name)}`).join(', ');
-const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode ? ' · ' + esc(o.dispatch_mode) : ''}</span>`;
+const badge = (o) => `<span class="badge ${o.status}">${o.status === 'confirmed' ? 'pending' : o.status === 'cancelled' ? 'cancelled' : 'dispatched'}${o.dispatch_mode ? ' · ' + esc(o.dispatch_mode) : ''}</span>${o.stats?.test ? ' <span class="badge practice">practice</span>' : ''}`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 
 async function loadOrders() {
@@ -880,8 +898,10 @@ async function previewImport(kind, file, add = false) {
   const odd = Object.entries(p.unknown_units || {});
   const units = odd.length ? `<div class="status bad">Ye unit app nahi jaanta, inhe 'piece' maana: ${
     odd.slice(0, 10).map(([u, n]) => `${esc(u)} (${n})`).join(', ')}. Galat ho to file mein unit badal kar dobara daalein.</div>` : '';
+  const clash = (p.code_notes || []).length ? `<div class="status bad">Code takraaye: ${
+    p.code_notes.slice(0, 10).map(esc).join('; ')}</div>` : '';
   const names = p.sample.map((x) => `<li>${esc(x.name)}${x.unit ? ` <small>(${esc(x.unit)})</small>` : ''}</li>`).join('');
-  box.innerHTML = `<b>${p.count} ${add ? 'naye ' : ''}${IMPORT_LABEL[kind]} mile</b> <small>(${p.total_rows} lines mein se)</small>${units}
+  box.innerHTML = `<b>${p.count} ${add ? 'naye ' : ''}${IMPORT_LABEL[kind]} mile</b> <small>(${p.total_rows} lines mein se)</small>${units}${clash}
     <ul>${names}</ul>${p.count > 10 ? `<small>…aur ${p.count - 10}</small>` : ''}${skipped}
     ${p.count ? `<div class="actions"><button class="btn btn-outline" id="impNo">Rehne do</button>
       <button class="btn" id="impYes">${add ? 'Haan, list mein jodo' : 'Haan, purani list hata kar ye daalein'}</button></div>` : '<div class="status bad">Is file mein kuch nahi mila.</div>'}`;

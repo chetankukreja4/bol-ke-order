@@ -335,6 +335,35 @@ def stated_quantities(text: str):
     return out
 
 
+_PIECE_RE = re.compile(r"[^,;!?\n।]+[,;!?\n।]*")
+
+
+def without_price_talk(text: str) -> str:
+    """What was heard, minus the bits about rate, discount, money or fare: prices are never
+    stored, not even inside the saved words. "10 carton Lux, discount 2 percent dena, kal"
+    is kept as "10 carton Lux, kal"."""
+    keep = []
+    for piece in _PIECE_RE.findall(text or ""):
+        body = piece.rstrip(",;!?\n। ")
+        tail = piece[len(body):]
+        words = body.split()
+        price = [_is_bargain(norm(w).split()) or "%" in w or "₹" in w for w in words]
+        if not any(price):
+            keep.append(piece)
+            continue
+        num = [parse_number_at(norm(w).split(), 0)[0] is not None if norm(w) else False for w in words]
+        for k in range(len(words)):  # "500 rupaye", "2 percent", "rate 490": the number goes with the price word
+            if num[k] and ((k > 0 and price[k - 1]) or (k + 1 < len(words) and price[k + 1])):
+                price[k] = True
+        rest = [w for w, p in zip(words, price) if not p]
+        if any(num[k] and not price[k] for k in range(len(words))):  # still an order line: "10 carton Lux"
+            keep.append(" ".join(rest) + tail)
+    out = ""
+    for k in keep:
+        out += k if not out or out[-1].isspace() else " " + k.lstrip()
+    return re.sub(r"[,;\s]+$", "", out.strip())
+
+
 def _is_bargain(toks):
     return any(t in _BARGAIN for t in toks) or any("₹" in t for t in toks)
 

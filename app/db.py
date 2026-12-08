@@ -144,9 +144,9 @@ def open_orders(party_code):
 
 def mark_dispatched(order_id, mode):
     with _conn() as c:
-        c.execute("UPDATE orders SET status='dispatched', dispatch_mode=?, dispatch_date=? WHERE id=?",
-                  (mode, today().isoformat(), order_id))
-        return get_order(order_id, c)
+        n = c.execute("UPDATE orders SET status='dispatched', dispatch_mode=?, dispatch_date=? WHERE id=?"
+                      " AND status='confirmed'", (mode, today().isoformat(), order_id)).rowcount
+        return get_order(order_id, c) if n else None  # None: another phone dispatched or cancelled it first
 
 
 def mark_wrong(order_id, reason):
@@ -162,28 +162,30 @@ def update_order(order_id, draft):
     delivery are replaced. Only for an order that has not gone out."""
     lines = draft["lines"]
     with _conn() as c:
-        c.execute(
+        n = c.execute(
             "UPDATE orders SET party=?, party_code=?, items=?, quantities=?, units=?, delivery_date=?, edited_at=?"
             " WHERE id=? AND status='confirmed'",
             (draft["party"]["party"]["name"], draft["party"]["party"]["code"],
              json.dumps([{"code": l["item"]["code"], "name": l["item"]["name"]} for l in lines]),
              json.dumps([l["qty"] for l in lines]), json.dumps([l["unit"] for l in lines]),
-             draft["delivery"]["date"], datetime.now(IST).isoformat(timespec="seconds"), order_id))
-        return get_order(order_id, c)
+             draft["delivery"]["date"], datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
+        return get_order(order_id, c) if n else None
 
 
 def cancel_order(order_id):
     with _conn() as c:
-        c.execute("UPDATE orders SET status='cancelled', cancelled_at=? WHERE id=? AND status='confirmed'",
-                  (datetime.now(IST).isoformat(timespec="seconds"), order_id))
-        return get_order(order_id, c)
+        n = c.execute("UPDATE orders SET status='cancelled', cancelled_at=? WHERE id=? AND status='confirmed'",
+                      (datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
+        return get_order(order_id, c) if n else None
 
 
 def orders_on_day(day):
-    """Every order saved on that day (YYYY-MM-DD), oldest first, except cancelled ones."""
+    """Every order saved on that day (YYYY-MM-DD), oldest first, except cancelled
+    and practice ones: this list goes into Busy."""
     with _conn() as c:
-        return [_row(r) for r in c.execute(
+        rows = [_row(r) for r in c.execute(
             "SELECT * FROM orders WHERE substr(created_at, 1, 10)=? AND status!='cancelled' ORDER BY id", (day,))]
+    return [o for o in rows if not (o.get("stats") or {}).get("test")]
 
 
 def top_item_codes(limit=30, days=60):

@@ -277,14 +277,18 @@ async def _read_import(file: UploadFile, convert, kind="items"):
     except importer.ImportProblem as e:
         raise HTTPException(400, str(e))
     found, skipped = convert(rows)
-    return rows, found, skipped, busy.looks_like_xml(file.filename or "", data)
+    from_busy = busy.looks_like_xml(file.filename or "", data)
+    return rows, found, skipped, (busy.company_blocks(data) or "") if from_busy else None
 
 
-def _remember_busy_names(kind, names, from_busy, add, units=None):
+def _remember_busy_names(kind, names, company, add, units=None):
     """After an import: which names are in the shop's Busy, for the Busy bill file.
-    Only Busy's own XML tells that; a CSV list (or the built-in one) is not checked."""
+    Only Busy's own XML tells that; a CSV list (or the built-in one) is not checked.
+    company: Busy's company settings from that XML ("" if it had none), None if not XML."""
     key = f"busy_{kind}"
-    if from_busy:
+    if company:
+        db.set_meta("busy_company", company)
+    if company is not None:
         old = set(json.loads(db.get_meta(key) or "[]")) if add else set()
         db.set_meta(key, json.dumps(sorted(old | {n.lower() for n in names})))
         if units is not None:
@@ -304,7 +308,7 @@ async def items_import(file: UploadFile = File(...), commit: int = 0, add: int =
     """Busy item list. Without commit=1 it only shows what would be loaded.
     add=1 keeps the current list and adds the file's new items (one Busy export per
     brand: Prakash, Vectus, Plasto); a name already on the list is left as it is."""
-    rows, items, skipped, from_busy = await _read_import(file, lambda r: importer.to_items(r, catalog.CATALOG))
+    rows, items, skipped, company = await _read_import(file, lambda r: importer.to_items(r, catalog.CATALOG))
     if add:
         have = {i["name"].strip().lower() for i in catalog.CATALOG}
         skipped += [{"row": None, "name": i["name"], "reason": "pehle se list mein hai"}
@@ -315,8 +319,8 @@ async def items_import(file: UploadFile = File(...), commit: int = 0, add: int =
     if done:
         db.replace_items(([dict(i, aliases=list(i["aliases"])) for i in catalog.CATALOG] if add else []) + items)
         catalog.replace_items(db.list_items())
-        _remember_busy_names("items", [r.get("name", "") for r in rows], from_busy, add,
-                             busy.busy_units(rows) if from_busy else None)
+        _remember_busy_names("items", [r.get("name", "") for r in rows], company, add,
+                             busy.busy_units(rows) if company is not None else None)
     reply = _import_reply(rows, items, skipped, done)
     reply["unknown_units"] = importer.unknown_units(rows)  # loaded as "piece"; shown in the preview
     reply["code_notes"] = notes  # a code in the file that another item already has
@@ -349,7 +353,7 @@ async def parties_import(file: UploadFile = File(...), commit: int = 0, add: int
     """Busy account list (customers). Without commit=1 it only shows what would be loaded.
     add=1 keeps the current parties and adds the file's new ones (a second Busy file,
     say another customer group); a name already on the list is left as it is."""
-    rows, parties, skipped, from_busy = await _read_import(file, lambda r: importer.to_parties(r, catalog.PARTIES),
+    rows, parties, skipped, company = await _read_import(file, lambda r: importer.to_parties(r, catalog.PARTIES),
                                                            "parties")
     if add:
         have = {p["name"].strip().lower() for p in catalog.PARTIES}
@@ -360,7 +364,7 @@ async def parties_import(file: UploadFile = File(...), commit: int = 0, add: int
     if done:
         db.replace_parties(([dict(p, aliases=list(p["aliases"])) for p in catalog.PARTIES] if add else []) + parties)
         catalog.replace_parties(db.list_parties())
-        _remember_busy_names("parties", [r.get("name", "") for r in rows], from_busy, add)
+        _remember_busy_names("parties", [r.get("name", "") for r in rows], company, add)
     return _import_reply(rows, parties, skipped, done)
 
 
@@ -930,7 +934,8 @@ def _busy_sales(day):
     rows = db.orders_on_day(d)
     items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
     known = _busy_known()
-    data, done, left = busy.sales_xml(rows, date.fromisoformat(d), items_unit, known)
+    data, done, left = busy.sales_xml(rows, date.fromisoformat(d), items_unit, known,
+                                      company=db.get_meta("busy_company") or None)
     return d, data, done, left, known
 
 
@@ -940,7 +945,8 @@ def busy_sales_preview(day: str | None = None):
     ones left out with why (staff enter those by hand)."""
     d, _, done, left, known = _busy_sales(day)
     return {"day": d, "orders": done, "left_out": left, "settings": busy.settings(),
-            "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None}}
+            "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None},
+            "company": bool(db.get_meta("busy_company"))}
 
 
 @app.get("/api/busy/sales.xml")
@@ -950,8 +956,9 @@ def busy_sales_xml(day: str | None = None, mark: int = 0):
     d, data, done, _, _ = _busy_sales(day)
     if mark:
         db.mark_busy_exported([o["id"] for o in db.orders_on_day(d) if o["id"] in done and not o.get("busy_exported_at")])
-    return Response(data, media_type="application/xml",
-                    headers={"Content-Disposition": f'attachment; filename="busy-sales-{d}.xml"'})
+    # .DAT: Busy's Import Data file dialog shows only .dat / .zip files.
+    return Response(data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="busy-sales-{d}.DAT"'})
 
 
 class ResetIn(BaseModel):

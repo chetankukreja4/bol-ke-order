@@ -75,6 +75,22 @@ def master_rows(data, kind):
     return rows
 
 
+# Busy refuses an import whose company settings it cannot compare with its own
+# ("Please first update configurations in target company"), and counts bills from
+# VchsSummary. Both are in its own export; the settings come from the masters file.
+COMPANY_BLOCKS = ("Config", "MasterConfiguration", "Version")
+DEFAULT_VERSION = "<Version><MajorVer>21</MajorVer><MinorVer>0</MinorVer><RevisionNo>15.0</RevisionNo><SubRevisionNo /></Version>"
+
+
+def company_blocks(data):
+    """The company settings part of Busy's masters XML, as text to put back in the bill
+    file; None when the file has no Config (then Busy will not take the bills)."""
+    root = _root(data)
+    if root.find("Config") is None:
+        return None
+    return "".join(ET.tostring(root.find(t), encoding="unicode") for t in COMPANY_BLOCKS if root.find(t) is not None)
+
+
 def busy_units(rows):
     """{item name lower: Busy main unit} from master_rows(..., 'items')."""
     return {r["name"].lower(): r["unit"] for r in rows if r["name"] and r["unit"]}
@@ -121,12 +137,13 @@ def _busy_unit(ln, known):
     return (known.get("units") or {}).get(ln["name"].lower()) or BUSY_UNIT.get(ln["unit"])
 
 
-def sales_xml(orders, bill_date: date, items_unit, known, cfg=None):
+def sales_xml(orders, bill_date: date, items_unit, known, cfg=None, company=None):
     """(xml bytes, ids put in, [{id, party, reason}] left out).
     items_unit: {item code: the app unit of the item}, to catch "2 carton" of an item
     kept in pieces. known: {"items": set of Busy item names lower or None,
     "parties": set or None, "units": {item name lower: Busy unit}}; None = not checked
-    (the lists did not come from Busy's XML)."""
+    (the lists did not come from Busy's XML). company: company_blocks() of the shop's
+    masters file; without it Busy stops the import at its configuration check."""
     cfg = cfg or settings()
     d = bill_date.strftime("%d-%m-%Y")
     out, done, left = [], [], []
@@ -147,6 +164,12 @@ def sales_xml(orders, bill_date: date, items_unit, known, cfg=None):
             f"<MasterName2>{escape(cfg['godown'])}</MasterName2>"
             f"<ItemEntries>{lines}</ItemEntries></Sale>")
         done.append(o["id"])
-    xml = (f'<?xml version="1.0" encoding="UTF-8"?><BusyData FinYear="{_fin_year(bill_date)}">'
-           f"<Sales>{''.join(out)}</Sales></BusyData>")
-    return xml.encode("utf-8"), done, left
+    summary = (f"<VchsSummary><VchDet><VchType>{VCH_SALE}</VchType><NoOfVch>{len(done)}</NoOfVch>"
+               f"<Series><SeriesName>{escape(cfg['series'])}</SeriesName></Series></VchDet></VchsSummary>")
+    tail = company or ""
+    if "<Version>" not in tail:
+        tail += DEFAULT_VERSION
+    xml = (f'<?xml version="1.0" encoding="iso8859-1"?><BusyData FinYear="{_fin_year(bill_date)}">'
+           f"<Sales>{''.join(out)}</Sales>{summary}{tail}</BusyData>")
+    # Busy writes and reads Latin-1; anything outside it goes as a character reference.
+    return xml.encode("iso-8859-1", "xmlcharrefreplace"), done, left

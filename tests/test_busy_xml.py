@@ -34,6 +34,9 @@ MASTERS = """<?xml version="1.0" encoding="iso-8859-1"?><BusyData FinYear="01-04
  <Item><Name>Ball Valve 1/2" Brass</Name><ParentGroup>Valves</ParentGroup><MainUnit>Pcs.</MainUnit></Item>
  <Item><Name>Solvent Tin</Name><ParentGroup>General</ParentGroup><MainUnit>Kg</MainUnit></Item>
 </Items>
+<Config><CurDecimal>2</CurDecimal><BillByBill>True</BillByBill></Config>
+<MasterConfiguration><AccMastConfig><X>1</X></AccMastConfig></MasterConfiguration>
+<Version><MajorVer>21</MajorVer><MinorVer>0</MinorVer><RevisionNo>15.0</RevisionNo><SubRevisionNo /></Version>
 </BusyData>""".encode("iso-8859-1")
 
 
@@ -41,7 +44,7 @@ MASTERS = """<?xml version="1.0" encoding="iso-8859-1"?><BusyData FinYear="01-04
 def fresh():
     with db._conn() as c:
         c.execute("DELETE FROM orders")
-        for k in ("busy_items", "busy_parties", "busy_units"):
+        for k in ("busy_items", "busy_parties", "busy_units", "busy_company"):
             c.execute("DELETE FROM meta WHERE k=?", (k,))
     yield
     db.replace_items([dict(i, aliases=list(i["aliases"])) for i in catalog.SAMPLE_ITEMS])
@@ -49,7 +52,7 @@ def fresh():
     db.replace_parties([dict(p, aliases=list(p["aliases"])) for p in catalog.SAMPLE_PARTIES])
     catalog.replace_parties(db.list_parties())
     with db._conn() as c:
-        for k in ("busy_items", "busy_parties", "busy_units"):
+        for k in ("busy_items", "busy_parties", "busy_units", "busy_company"):
             c.execute("DELETE FROM meta WHERE k=?", (k,))
 
 
@@ -105,6 +108,26 @@ def test_sales_xml_is_a_busy_sales_bill_with_quantities_only():
     assert rows == [("Lux Soap", "10", "Pcs.", "Main Store"), ('Ball Valve 1/2" Brass', "2.5", "Pcs.", "Main Store"),
                     ("Solvent Tin", "3", "Kg", "Main Store")]
     assert b"Price" not in data and b"Amt" not in data  # the app never knows a rate
+    assert data.startswith(b'<?xml version="1.0" encoding="iso8859-1"?>')
+    # Busy counts the bills from VchsSummary; without it the import screen shows Sale 0
+    assert root.findtext("VchsSummary/VchDet/VchType") == "9" and root.findtext("VchsSummary/VchDet/NoOfVch") == "1"
+    assert root.findtext("Version/MajorVer") == "21"
+
+
+def test_company_settings_from_masters_go_into_the_bill_file():
+    company = busy.company_blocks(MASTERS)
+    assert company.startswith("<Config>") and "<MasterConfiguration>" in company and "<Version>" in company
+    data, _, _ = busy.sales_xml([_order(1, "Sharma Sanitary Store", [("I1", "Lux Soap", 1, "piece")])],
+                                date(2026, 12, 10), UNITS, KNOWN, company=company)
+    root = ET.fromstring(data)
+    assert root.findtext("Config/BillByBill") == "True" and len(root.findall("Version")) == 1
+    assert busy.company_blocks(b"<?xml version='1.0'?><BusyData><Items/></BusyData>") is None
+
+
+def test_names_outside_latin1_are_kept_as_references():
+    o = _order(1, "Gupta ₹ Store", [("I1", "Lux Soap", 1, "piece")])
+    data, _, _ = busy.sales_xml([o], date(2026, 12, 10), UNITS, {"items": None, "parties": None, "units": {}})
+    assert b"&#8377;" in data and ET.fromstring(data).findtext("Sales/Sale/MasterName1") == "Gupta ₹ Store"
 
 
 def test_financial_year_before_april():
@@ -162,10 +185,12 @@ def test_api_busy_masters_then_day_file(monkeypatch):
     o = client.post("/api/orders", json={"draft": d}).json()
     pre = client.get("/api/busy/sales?day=today").json()
     assert pre["orders"] == [o["id"]] and pre["left_out"] == []
-    assert pre["checked"] == {"items": True, "parties": True}
+    assert pre["checked"] == {"items": True, "parties": True} and pre["company"] is True
     r = client.get("/api/busy/sales.xml?day=today&mark=1")
-    assert r.status_code == 200 and "busy-sales-" in r.headers["content-disposition"]
-    sale = ET.fromstring(r.content).find("Sales/Sale")
+    assert r.status_code == 200 and ".DAT" in r.headers["content-disposition"]  # Busy's dialog lists .dat only
+    root = ET.fromstring(r.content)
+    assert root.findtext("Config/CurDecimal") == "2"
+    sale = root.find("Sales/Sale")
     assert sale.findtext("MasterName1") == "Sharma Sanitary Store"
     assert sale.findtext("ItemEntries/ItemDetail/ItemName") == "Lux Soap"
     assert sale.findtext("ItemEntries/ItemDetail/UnitName") == "Pcs."
@@ -176,7 +201,8 @@ def test_api_busy_masters_then_day_file(monkeypatch):
 def test_csv_list_after_busy_xml_turns_the_check_off():
     _import("items")
     client.post("/api/items/import?commit=1", files={"file": ("i.csv", b"Name,Unit\nLux Soap,pcs\n", "text/csv")})
-    assert client.get("/api/busy/sales?day=today").json()["checked"]["items"] is False
+    pre = client.get("/api/busy/sales?day=today").json()
+    assert pre["checked"]["items"] is False and pre["company"] is True  # settings stay from the XML
 
 
 def test_bad_day_is_refused():

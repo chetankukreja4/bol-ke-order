@@ -270,6 +270,21 @@ def find_party(text: str):
 
 
 
+_PLAIN = {0: ["1", "ek", "one"], 1: ["2", "do", "two"], 2: ["3", "tin", "three"]}
+_FILLER = {"number", "nambar", "wala", "vala", "wali", "vali", "ji", "hai", "bhai"}
+
+
+def option_number(text: str):
+    """0, 1 or 2 when the whole answer is an option number ("1", "do", "number 2"), else None.
+    Such a number picks an option; it is not a quantity."""
+    short = [w for w in norm(text).split() if w not in _FILLER]
+    if len(short) == 1:
+        for idx, words in _PLAIN.items():
+            if short[0] in {norm(w) for w in words}:
+                return idx
+    return None
+
+
 def choose_from(text: str, options, kind="item"):
     """Pick one of the offered options from a spoken answer.
 
@@ -282,16 +297,14 @@ def choose_from(text: str, options, kind="item"):
     ordinals = {0: ["pehla", "pahla", "pehle", "pehli", "first", "pela"],
                 1: ["dusra", "dusre", "dusri", "second"],
                 2: ["tisra", "tisre", "tisri", "third"]}
-    plain = {0: ["1", "ek", "one"], 1: ["2", "do", "two"], 2: ["3", "tin", "three"]}
     toks = t.split()
     for idx, words in ordinals.items():
         if idx < len(options) and any(norm(w) in toks for w in words):
             return options[idx]
-    short = [w for w in toks if w not in {"number", "nambar", "wala", "vala", "wali", "vali", "ji", "hai", "bhai"}]
-    if len(short) == 1:
-        for idx, words in plain.items():
-            if idx < len(options) and short[0] in {norm(w) for w in words}:
-                return options[idx]
+    idx = option_number(text)
+    if idx is not None and idx < len(options):
+        return options[idx]
+    short = [w for w in toks if w not in _FILLER]
     said = _sizes(toks)
     if kind == "item" and not said:  # "6 kilo wala" to "Pn-4 ya Pn-6?": the class
         for k in range(len(toks) - 1):

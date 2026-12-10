@@ -8,7 +8,7 @@ import re
 import uuid
 
 from .catalog import ITEMS_BY_CODE, PARTIES, PARTIES_BY_CODE, UNITS
-from .matcher import choose_from, find_party, group_label, item_option, match_item, party_option
+from .matcher import choose_from, find_party, option_number, group_label, item_option, match_item, party_option
 from .parser import extract_rules, is_confirm, is_correction, is_leave_it, parse_date, quantities_in, stated_quantities, today
 from .textnorm import norm, numbers_in, readable
 
@@ -347,7 +347,7 @@ def answer(d, text: str):
                 line["learn"] = line["item_text"]  # learned only if the order is then confirmed and saved
             line["item"], line["match"], line["options"] = item_option(pick["code"]), "ok", []
             line["unit"] = line["unit"] or ITEMS_BY_CODE[pick["code"]]["unit"]
-            nums = stated_quantities(text)
+            nums = [] if option_number(text) is not None else stated_quantities(text)  # "1" = first option
             if nums:  # "Lux, 12 carton"
                 _set_qty(line, nums)
             _refresh_line(line)

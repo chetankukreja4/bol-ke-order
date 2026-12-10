@@ -934,9 +934,19 @@ def _busy_sales(day):
     rows = db.orders_on_day(d)
     items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
     known = _busy_known()
-    data, done, left = busy.sales_xml(rows, date.fromisoformat(d), items_unit, known,
+    data, done, left = busy.sales_xml(rows, _bill_date(d), items_unit, known,
                                       company=db.get_meta("busy_company") or None)
     return d, data, done, left, known
+
+
+def _bill_date(day):
+    """The date on the Busy bills: the order day, unless BKO_BUSY_BILL_DATE (YYYY-MM-DD)
+    fixes one. The demo sets it: Busy's Demo Copy takes only 1-15 April of the year."""
+    fixed = os.getenv("BKO_BUSY_BILL_DATE", "").strip()
+    try:
+        return date.fromisoformat(fixed) if fixed else date.fromisoformat(day)
+    except ValueError:
+        return date.fromisoformat(day)
 
 
 @app.get("/api/busy/sales")
@@ -944,7 +954,8 @@ def busy_sales_preview(day: str | None = None):
     """What the Busy bill file for the day would hold: the orders that go in and the
     ones left out with why (staff enter those by hand)."""
     d, _, done, left, known = _busy_sales(day)
-    return {"day": d, "orders": done, "left_out": left, "settings": busy.settings(db.get_meta("busy_company") or None),
+    return {"day": d, "bill_date": _bill_date(d).isoformat(), "orders": done, "left_out": left,
+            "settings": busy.settings(db.get_meta("busy_company") or None),
             "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None},
             "company": bool(db.get_meta("busy_company"))}
 

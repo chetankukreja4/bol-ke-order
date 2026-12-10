@@ -238,3 +238,56 @@ def test_demo_masters_script_makes_a_busy_file_of_sample_names():
     assert {p["name"] for p in parties} == {p["name"] for p in catalog.SAMPLE_PARTIES}
     assert {i["unit"] for i in items} <= {"Ctn.", "Bag", "Pkt.", "Pcs.", "Kgs.", "Ltr.", "Dozen"}
     assert busy.company_blocks(out) == busy.company_blocks(MASTERS)  # the company's own settings
+
+
+def test_fixed_bill_date_goes_on_the_bills(monkeypatch):
+    """BKO_BUSY_BILL_DATE: the day's orders still, but the bills carry that date (the demo:
+    Busy's Demo Copy takes only 1-15 April). A bad value is ignored."""
+    _import("items")
+    _import("parties")
+    d = client.post("/api/parse", json={"text": "Sharma Sanitary ko 10 lux soap kal", "source": "typed"}).json()
+    o = client.post("/api/orders", json={"draft": d}).json()
+    monkeypatch.setenv("BKO_BUSY_BILL_DATE", "2026-04-01")
+    pre = client.get("/api/busy/sales?day=today").json()
+    assert pre["orders"] == [o["id"]] and pre["bill_date"] == "2026-04-01" and pre["day"] == today().isoformat()
+    sale = ET.fromstring(client.get("/api/busy/sales.xml?day=today").content).find("Sales/Sale")
+    assert sale.findtext("Date") == "01-04-2026"
+    monkeypatch.setenv("BKO_BUSY_BILL_DATE", "kal")
+    assert client.get("/api/busy/sales?day=today").json()["bill_date"] == today().isoformat()
+
+
+def _script(name):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(__file__), "..", "scripts",
+                                                                      f"{name}.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_demo_busy_company_takes_a_spoken_order(monkeypatch):
+    """demo.cmd: the made-up Busy company's names and settings, its sale type and an April date."""
+    demo = _script("demo")
+    demo.busy_setup()
+    monkeypatch.setenv("BKO_BUSY_SALE_TYPE", "Local-18%")
+    monkeypatch.setenv("BKO_BUSY_BILL_DATE", demo.april_first(date(2026, 12, 10)))
+    d = client.post("/api/parse", json={"text": "Gupta ji ko das peti Lux parso", "source": "typed"}).json()
+    assert d["ready"], d["say"]
+    o = client.post("/api/orders", json={"draft": d}).json()
+    pre = client.get("/api/busy/sales?day=today").json()
+    assert pre["orders"] == [o["id"]] and pre["checked"] == {"items": True, "parties": True} and pre["company"]
+    assert pre["settings"]["godown"] == ""  # the demo company has one store
+    root = ET.fromstring(client.get("/api/busy/sales.xml?day=today").content)
+    sale = root.find("Sales/Sale")
+    assert sale.findtext("Date") == "01-04-2026" and sale.findtext("STPTName") == "Local-18%"
+    assert sale.findtext("MasterName1") == "Gupta Kirana"
+    assert sale.findtext("ItemEntries/ItemDetail/UnitName") == "Ctn."  # the demo company's unit
+    assert sale.find("ItemEntries/ItemDetail/MC") is None
+    assert root.find("Config") is not None and root.find("Version") is not None
+
+
+def test_april_first_is_in_the_financial_year():
+    demo = _script("demo")
+    assert demo.april_first(date(2026, 12, 10)) == "2026-04-01"
+    assert demo.april_first(date(2027, 2, 1)) == "2026-04-01"
+    assert demo.april_first(date(2026, 4, 1)) == "2026-04-01"

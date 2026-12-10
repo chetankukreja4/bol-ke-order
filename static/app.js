@@ -1024,11 +1024,13 @@ async function busyBills() {
   try { r = await api('/api/busy/sales?day=today'); } catch (e) { box.innerHTML = esc(e.network ? 'Network nahi hai' : e.message); return; }
   const left = r.left_out.map((x) => `<li>#${esc(x.id)} ${esc(x.party)}: ${esc(x.reason)}</li>`).join('');
   const noCompany = r.company ? '' : '<p><b>Pehle Busy ki masters file (.DAT) items ya parties mein daalein.</b> Usme Busy company ki settings hoti hain; unke bina Busy ye file nahi lega.</p>';
+  const dated = r.bill_date && r.bill_date !== r.day
+    ? `<p><b>Bill ki date ${esc(r.bill_date.split('-').reverse().join('-'))} hogi</b> (order ${esc(r.day.split('-').reverse().join('-'))} ke; BKO_BUSY_BILL_DATE se tay).</p>` : '';
   const notChecked = !r.checked.items || !r.checked.parties
     ? '<p class="fine">Items ya parties Busy ki XML se nahi aaye, isliye naam Busy se mila kar nahi dekhe. Busy import mein koi naam na mile to wo bill wahi rukega.</p>' : '';
   box.innerHTML = `<p><b>${r.orders.length} order Busy bill banenge</b> (series ${esc(r.settings.series)}, ${esc(r.settings.sale_type)}${r.settings.godown ? `, godown ${esc(r.settings.godown)}` : ''}).</p>
     <p class="fine">Rate aur discount file mein nahi hain: Busy mein har bill kholkar rate/discount daal kar save karein. Busy: Administration → Data Export Import → Data Export/Import (XML) → Import Data.</p>
-    ${noCompany}${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    ${dated}${noCompany}${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
     <div class="row">${r.orders.length ? '<a class="btn" href="/api/busy/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
     <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
   $('busyClose').onclick = () => box.classList.add('hidden');

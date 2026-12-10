@@ -31,6 +31,12 @@ def test_demo_data_is_built_and_marked_practice(tmp_path):
     assert [o["status"] for o in orders].count("dispatched") == 1
     assert all(json.loads(o["stats"])["test"] for o in orders)  # no made-up Pilot numbers
     assert "Prakash Pipe 1''" in orders[-1]["items"]  # the shop's own list is there
+    assert "bill date" in r.stdout and "-04-01" in r.stdout  # Busy's Demo Copy takes 1-15 April only
+    c = sqlite3.connect(db_path)
+    meta = dict(c.execute("SELECT k, v FROM meta WHERE k LIKE 'busy_%'"))
+    assert "<Config>" in meta["busy_company"]  # the demo Busy company's settings
+    assert "gupta kirana" in json.loads(meta["busy_parties"])
+    assert json.loads(meta["busy_units"])["lux soap"] == "Ctn."
 
 
 def test_demo_data_starts_fresh_each_run(tmp_path):

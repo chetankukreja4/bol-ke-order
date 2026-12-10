@@ -117,7 +117,7 @@ def _pick(row, names):
 
 
 def _unit(text):
-    w = _key(text)
+    w = _key(text).rstrip(".")  # Busy writes "Pcs.", "Kgs.", "Ctn.", "Ltr."
     return unit_from_word(w) or (w.endswith("s") and unit_from_word(w[:-1])) or "piece"
 
 
@@ -127,7 +127,7 @@ def unknown_units(rows):
     out = {}
     for row in rows:
         raw = _pick(row, ITEM_COLS["unit"])
-        w = _key(raw)
+        w = _key(raw).rstrip(".")
         if w and not (unit_from_word(w) or (w.endswith("s") and unit_from_word(w[:-1]))):
             out[raw] = out.get(raw, 0) + 1
     return out

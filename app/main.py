@@ -944,7 +944,7 @@ def busy_sales_preview(day: str | None = None):
     """What the Busy bill file for the day would hold: the orders that go in and the
     ones left out with why (staff enter those by hand)."""
     d, _, done, left, known = _busy_sales(day)
-    return {"day": d, "orders": done, "left_out": left, "settings": busy.settings(),
+    return {"day": d, "orders": done, "left_out": left, "settings": busy.settings(db.get_meta("busy_company") or None),
             "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None},
             "company": bool(db.get_meta("busy_company"))}
 

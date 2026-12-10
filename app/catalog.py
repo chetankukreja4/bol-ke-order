@@ -96,7 +96,7 @@ def ambiguous_words(parties):
     return {k: codes for k, codes in holders.items() if len(codes) > 1}
 
 UNITS = {
-    "carton": ["carton", "kartan", "kartun", "cartoon", "kartoon", "karton", "peti", "box", "dabba", "dibba", "cartons"],
+    "carton": ["carton", "kartan", "kartun", "cartoon", "kartoon", "karton", "peti", "box", "dabba", "dibba", "cartons", "ctn", "ctns"],
     "bag": ["bori", "bora", "bag", "katta", "katte", "kattey", "bags", "boriya"],
     "packet": ["packet", "pkt", "paket", "packets", "pack", "paiket", "pakit", "pakat"],
     "piece": ["piece", "pc", "pcs", "nag", "pieces", "pis", "pees"],

@@ -96,12 +96,14 @@ def busy_units(rows):
     return {r["name"].lower(): r["unit"] for r in rows if r["name"] and r["unit"]}
 
 
-def settings():
+def settings(company=None):
     """Series, sale type and godown every bill seen at the pilot shop used.
-    A shop with others sets BKO_BUSY_SERIES / BKO_BUSY_SALE_TYPE / BKO_BUSY_GODOWN."""
+    A shop with others sets BKO_BUSY_SERIES / BKO_BUSY_SALE_TYPE / BKO_BUSY_GODOWN.
+    A company with one store (Busy: Multi Godown off) has no godown on the bill."""
+    one_store = bool(company) and "<MultiGodown>False</MultiGodown>" in company
     return {"series": os.getenv("BKO_BUSY_SERIES", "").strip() or "Main",
             "sale_type": os.getenv("BKO_BUSY_SALE_TYPE", "").strip() or "L/GST-18%",
-            "godown": os.getenv("BKO_BUSY_GODOWN", "").strip() or "Main Store"}
+            "godown": "" if one_store else (os.getenv("BKO_BUSY_GODOWN", "").strip() or "Main Store")}
 
 
 def _fin_year(d: date):
@@ -144,7 +146,8 @@ def sales_xml(orders, bill_date: date, items_unit, known, cfg=None, company=None
     "parties": set or None, "units": {item name lower: Busy unit}}; None = not checked
     (the lists did not come from Busy's XML). company: company_blocks() of the shop's
     masters file; without it Busy stops the import at its configuration check."""
-    cfg = cfg or settings()
+    cfg = cfg or settings(company)
+    godown = cfg["godown"]
     d = bill_date.strftime("%d-%m-%Y")
     out, done, left = [], [], []
     for o in orders:
@@ -155,14 +158,14 @@ def sales_xml(orders, bill_date: date, items_unit, known, cfg=None, company=None
         lines = "".join(
             f"<ItemDetail><SrNo>{n}</SrNo><ItemName>{escape(ln['name'])}</ItemName>"
             f"<UnitName>{escape(_busy_unit(ln, known))}</UnitName><Qty>{_num(ln['qty'])}</Qty>"
-            f"<MC>{escape(cfg['godown'])}</MC></ItemDetail>"
+            + (f"<MC>{escape(godown)}</MC>" if godown else "") + "</ItemDetail>"
             for n, ln in enumerate(o["lines"], 1))
         out.append(
             f"<Sale><VchSeriesName>{escape(cfg['series'])}</VchSeriesName><Date>{d}</Date>"
             f"<VchType>{VCH_SALE}</VchType><StockUpdationDate>{d}</StockUpdationDate>"
             f"<STPTName>{escape(cfg['sale_type'])}</STPTName><MasterName1>{escape(o['party'])}</MasterName1>"
-            f"<MasterName2>{escape(cfg['godown'])}</MasterName2>"
-            f"<ItemEntries>{lines}</ItemEntries></Sale>")
+            + (f"<MasterName2>{escape(godown)}</MasterName2>" if godown else "")
+            + f"<ItemEntries>{lines}</ItemEntries></Sale>")
         done.append(o["id"])
     summary = (f"<VchsSummary><VchDet><VchType>{VCH_SALE}</VchType><NoOfVch>{len(done)}</NoOfVch>"
                f"<Series><SeriesName>{escape(cfg['series'])}</SeriesName></Series></VchDet></VchsSummary>")

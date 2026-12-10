@@ -208,3 +208,33 @@ def test_csv_list_after_busy_xml_turns_the_check_off():
 def test_bad_day_is_refused():
     assert client.get("/api/busy/sales?day=kal").status_code == 400
     assert client.get("/api/busy/sales.xml?day=2026-13").status_code == 400
+
+
+def test_one_store_company_bills_have_no_godown():
+    company = "<Config><MultiGodown>False</MultiGodown></Config>"
+    data, _, _ = busy.sales_xml([_order(1, "Sharma Sanitary Store", [("I1", "Lux Soap", 1, "piece")])],
+                                date(2026, 12, 10), UNITS, KNOWN, company=company)
+    sale = ET.fromstring(data).find("Sales/Sale")
+    assert sale.find("MasterName2") is None and sale.find("ItemEntries/ItemDetail/MC") is None
+    assert busy.settings(company)["godown"] == "" and busy.settings()["godown"] == "Main Store"
+
+
+def test_busy_unit_names_with_dots_are_understood():
+    from app.importer import _unit
+    assert [_unit(u) for u in ("Pcs.", "Kgs.", "Ctn.", "Pkt.", "Ltr.", "Bag")] == \
+        ["piece", "kg", "carton", "packet", "litre", "bag"]
+
+
+def test_demo_masters_script_makes_a_busy_file_of_sample_names():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("demo", os.path.join(os.path.dirname(__file__), "..", "scripts",
+                                                                       "busy_demo_masters.py"))
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    out = demo.build(MASTERS)
+    items = busy.master_rows(out, "items")
+    parties = busy.master_rows(out, "parties")
+    assert [i["name"] for i in items] == [i["name"] for i in catalog.SAMPLE_ITEMS]
+    assert {p["name"] for p in parties} == {p["name"] for p in catalog.SAMPLE_PARTIES}
+    assert {i["unit"] for i in items} <= {"Ctn.", "Bag", "Pkt.", "Pcs.", "Kgs.", "Ltr.", "Dozen"}
+    assert busy.company_blocks(out) == busy.company_blocks(MASTERS)  # the company's own settings

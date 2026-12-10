@@ -46,7 +46,7 @@ from .dialog import answer, build_draft, draft_from_order, finish, link_line, re
 from .parser import is_cancel, is_confirm, parse_date, parse_dispatch, split_joined_number, without_price_talk
 from .transcript import clean_transcript, looks_like_transcript
 from .samples import TEST_PHRASES
-from . import busy, importer, pilot, reports, tts
+from . import busy, importer, pilot, reports, tally, tts
 
 STATIC = os.path.join(os.path.dirname(__file__), "..", "static")
 MAX_UPLOAD = 30 * 1024 * 1024
@@ -277,25 +277,36 @@ async def _read_import(file: UploadFile, convert, kind="items"):
     except importer.ImportProblem as e:
         raise HTTPException(400, str(e))
     found, skipped = convert(rows)
-    from_busy = busy.looks_like_xml(file.filename or "", data)
-    return rows, found, skipped, (busy.company_blocks(data) or "") if from_busy else None
+    if tally.looks_like_tally(data):
+        return rows, found, skipped, ("tally", None)
+    if busy.looks_like_xml(file.filename or "", data):
+        return rows, found, skipped, ("busy", busy.company_blocks(data) or "")
+    return rows, found, skipped, (None, None)
+
+
+def _remember_names(kind, names, source, add, units=None, rates=None):
+    """After an import: which names are in the shop's Busy or Tally, for its bill file.
+    Only that software's own XML tells that; a CSV list (or the built-in one) is not checked.
+    source: ("busy", company settings or ""), ("tally", None) or (None, None) for a CSV."""
+    system, company = source
+    if system == "busy" and company:
+        db.set_meta("busy_company", company)
+    for name in ("busy", "tally"):
+        key = f"{name}_{kind}"
+        if system == name:
+            old = set(json.loads(db.get_meta(key) or "[]")) if add else set()
+            db.set_meta(key, json.dumps(sorted(old | {n.lower() for n in names})))
+            for what, new in (("units", units), ("rates", rates)):
+                if new is not None:
+                    old_m = json.loads(db.get_meta(f"{name}_{what}") or "{}") if add else {}
+                    db.set_meta(f"{name}_{what}", json.dumps({**old_m, **new}))
+        elif not add:
+            db.set_meta(key, "")
 
 
 def _remember_busy_names(kind, names, company, add, units=None):
-    """After an import: which names are in the shop's Busy, for the Busy bill file.
-    Only Busy's own XML tells that; a CSV list (or the built-in one) is not checked.
-    company: Busy's company settings from that XML ("" if it had none), None if not XML."""
-    key = f"busy_{kind}"
-    if company:
-        db.set_meta("busy_company", company)
-    if company is not None:
-        old = set(json.loads(db.get_meta(key) or "[]")) if add else set()
-        db.set_meta(key, json.dumps(sorted(old | {n.lower() for n in names})))
-        if units is not None:
-            old_u = json.loads(db.get_meta("busy_units") or "{}") if add else {}
-            db.set_meta("busy_units", json.dumps({**old_u, **units}))
-    elif not add:
-        db.set_meta(key, "")
+    """Busy only (scripts/demo.py): company is Busy's settings, None for a CSV."""
+    _remember_names(kind, names, ("busy", company) if company is not None else (None, None), add, units)
 
 
 def _import_reply(rows, found, skipped, committed):
@@ -308,7 +319,7 @@ async def items_import(file: UploadFile = File(...), commit: int = 0, add: int =
     """Busy item list. Without commit=1 it only shows what would be loaded.
     add=1 keeps the current list and adds the file's new items (one Busy export per
     brand: Prakash, Vectus, Plasto); a name already on the list is left as it is."""
-    rows, items, skipped, company = await _read_import(file, lambda r: importer.to_items(r, catalog.CATALOG))
+    rows, items, skipped, source = await _read_import(file, lambda r: importer.to_items(r, catalog.CATALOG))
     if add:
         have = {i["name"].strip().lower() for i in catalog.CATALOG}
         skipped += [{"row": None, "name": i["name"], "reason": "pehle se list mein hai"}
@@ -319,8 +330,9 @@ async def items_import(file: UploadFile = File(...), commit: int = 0, add: int =
     if done:
         db.replace_items(([dict(i, aliases=list(i["aliases"])) for i in catalog.CATALOG] if add else []) + items)
         catalog.replace_items(db.list_items())
-        _remember_busy_names("items", [r.get("name", "") for r in rows], company, add,
-                             busy.busy_units(rows) if company is not None else None)
+        units = {"busy": busy.busy_units, "tally": tally.tally_units}.get(source[0])
+        _remember_names("items", [r.get("name", "") for r in rows], source, add, units(rows) if units else None,
+                        tally.tally_rates(rows) if source[0] == "tally" else None)
     reply = _import_reply(rows, items, skipped, done)
     reply["unknown_units"] = importer.unknown_units(rows)  # loaded as "piece"; shown in the preview
     reply["code_notes"] = notes  # a code in the file that another item already has
@@ -353,7 +365,7 @@ async def parties_import(file: UploadFile = File(...), commit: int = 0, add: int
     """Busy account list (customers). Without commit=1 it only shows what would be loaded.
     add=1 keeps the current parties and adds the file's new ones (a second Busy file,
     say another customer group); a name already on the list is left as it is."""
-    rows, parties, skipped, company = await _read_import(file, lambda r: importer.to_parties(r, catalog.PARTIES),
+    rows, parties, skipped, source = await _read_import(file, lambda r: importer.to_parties(r, catalog.PARTIES),
                                                            "parties")
     if add:
         have = {p["name"].strip().lower() for p in catalog.PARTIES}
@@ -364,7 +376,7 @@ async def parties_import(file: UploadFile = File(...), commit: int = 0, add: int
     if done:
         db.replace_parties(([dict(p, aliases=list(p["aliases"])) for p in catalog.PARTIES] if add else []) + parties)
         catalog.replace_parties(db.list_parties())
-        _remember_busy_names("parties", [r.get("name", "") for r in rows], company, add)
+        _remember_names("parties", [r.get("name", "") for r in rows], source, add)
     return _import_reply(rows, parties, skipped, done)
 
 
@@ -916,6 +928,17 @@ def all_csv(day: str | None = None, mark: int = 0):
                              headers={"Content-Disposition": 'attachment; filename="orders-review.csv"'})
 
 
+def _known(system):
+    """Names in the shop's Busy or Tally, from its masters XML; None where the list was
+    not loaded from that XML (then that part is not checked)."""
+    def names(k):
+        raw = db.get_meta(k)
+        return set(json.loads(raw)) if raw else None
+    return {"items": names(f"{system}_items"), "parties": names(f"{system}_parties"),
+            "units": json.loads(db.get_meta(f"{system}_units") or "{}"),
+            "rates": json.loads(db.get_meta(f"{system}_rates") or "{}")}
+
+
 def _busy_known():
     """Names in the shop's Busy, from its masters XML; None where the list was not
     loaded from Busy's XML (then that part is not checked)."""
@@ -939,10 +962,11 @@ def _busy_sales(day):
     return d, data, done, left, known
 
 
-def _bill_date(day):
-    """The date on the Busy bills: the order day, unless BKO_BUSY_BILL_DATE (YYYY-MM-DD)
-    fixes one. The demo sets it: Busy's Demo Copy takes only 1-15 April of the year."""
-    fixed = os.getenv("BKO_BUSY_BILL_DATE", "").strip()
+def _bill_date(day, env="BKO_BUSY_BILL_DATE"):
+    """The date on the Busy (or Tally) bills: the order day, unless BKO_BUSY_BILL_DATE
+    (BKO_TALLY_BILL_DATE) fixes one, YYYY-MM-DD. The demo sets them: Busy's Demo Copy
+    takes only 1-15 April, Tally's Educational mode only the 1st, 2nd and 31st."""
+    fixed = os.getenv(env, "").strip()
     try:
         return date.fromisoformat(fixed) if fixed else date.fromisoformat(day)
     except ValueError:
@@ -970,6 +994,39 @@ def busy_sales_xml(day: str | None = None, mark: int = 0):
     # .DAT: Busy's Import Data file dialog shows only .dat / .zip files.
     return Response(data, media_type="application/octet-stream",
                     headers={"Content-Disposition": f'attachment; filename="busy-sales-{d}.DAT"'})
+
+
+def _tally_sales(day):
+    from .parser import today as _today
+    d = _today().isoformat() if day in (None, "", "today") else day
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+        raise HTTPException(400, "day must be today or YYYY-MM-DD")
+    rows = db.orders_on_day(d)
+    items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
+    known = _known("tally")
+    data, done, left = tally.sales_xml(rows, _bill_date(d, "BKO_TALLY_BILL_DATE"), items_unit, known)
+    return d, data, done, left, known
+
+
+@app.get("/api/tally/sales")
+def tally_sales_preview(day: str | None = None):
+    """What the Tally voucher file for the day would hold, and what is left out and why."""
+    d, _, done, left, known = _tally_sales(day)
+    return {"day": d, "bill_date": _bill_date(d, "BKO_TALLY_BILL_DATE").isoformat(), "orders": done,
+            "left_out": left, "settings": tally.settings(),
+            "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None}}
+
+
+@app.get("/api/tally/sales.xml")
+def tally_sales_xml(day: str | None = None, mark: int = 0):
+    """The day's orders as Tally Sales vouchers (Tally: Import -> Transactions, XML),
+    at each item's Standard Selling Price from Tally's masters. mark=1 ticks them as sent to the
+    billing software (the same tick as the Busy file)."""
+    d, data, done, _, _ = _tally_sales(day)
+    if mark:
+        db.mark_busy_exported([o["id"] for o in db.orders_on_day(d) if o["id"] in done and not o.get("busy_exported_at")])
+    return Response(data, media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="tally-sales-{d}.xml"'})
 
 
 class ResetIn(BaseModel):

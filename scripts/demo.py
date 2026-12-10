@@ -23,6 +23,11 @@ Busy bills", download, and import the file in that Busy company. --busy-date tod
 puts the order day on the bills instead (a licensed Busy). The shop's pipe and tank
 items are not in that company, so an order with them is left out, with the reason.
 
+Tally the same way: "Aaj ke Tally bills" makes a file for the made-up Tally company
+(scripts/tally_demo_masters.py), at its made-up selling prices, dated the same 1 April
+(Tally's Educational mode takes only the 1st, 2nd and 31st of a month). In Tally:
+Import -> Transactions -> XML -> the file.
+
 Still needs internet: speech-to-text (Sarvam, or the browser's recogniser). Carry a
 phone hotspot. With no internet at all, typing or pasting an order still works, and
 the Hindi read-back (local Piper voice) still speaks.
@@ -77,6 +82,22 @@ def busy_setup():
     _remember_busy_names("parties", parties, company, False)
 
 
+def tally_setup():
+    """Make the app treat the demo Tally company ("BKO Demo Traders" in TallyPrime, made
+    with scripts/tally_demo_masters.py) as the shop's Tally too: names, units and the
+    made-up selling prices. Set directly, so the Busy names set above stay."""
+    import json
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import tally_demo_masters as demo_tally
+    from app import catalog, db
+    items, parties, units = demo_tally.known()
+    rates = {i["name"].lower(): float(demo_tally.price(n)) for n, i in enumerate(catalog.SAMPLE_ITEMS)}
+    db.set_meta("tally_items", json.dumps(sorted(n.lower() for n in items)))
+    db.set_meta("tally_parties", json.dumps(sorted(n.lower() for n in parties)))
+    db.set_meta("tally_units", json.dumps(units))
+    db.set_meta("tally_rates", json.dumps(rates))
+
+
 def april_first(today=None):
     """1 April of the financial year of today: a date Busy's Demo Copy takes."""
     from datetime import date
@@ -129,6 +150,7 @@ def main(argv=None):
     os.environ.setdefault("BKO_BUSY_SALE_TYPE", "Local-18%")
     bill = {"april": april_first(), "today": ""}.get(args.busy_date, args.busy_date)
     os.environ["BKO_BUSY_BILL_DATE"] = bill
+    os.environ["BKO_TALLY_BILL_DATE"] = bill  # Tally's Educational mode takes the 1st, 2nd and 31st
     sys.path.insert(0, ROOT)
 
     from fastapi.testclient import TestClient
@@ -137,6 +159,7 @@ def main(argv=None):
     if fresh:
         orders = seed(TestClient(app))
         busy_setup()
+        tally_setup()
         print(f"Demo data ready: {args.db}")
         for o in orders:
             lines = ", ".join(f"{ln['qty']:g} {ln['unit']} {ln['name']}" for ln in o["lines"])

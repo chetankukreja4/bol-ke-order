@@ -80,8 +80,15 @@ def _grid(filename, data):
     raise ImportProblem("Excel ko .xlsx ya CSV mein save karein")
 
 
-def read_table(filename, data):
-    """Rows as {lower-cased header: text}, starting under the header row."""
+def read_table(filename, data, kind="items"):
+    """Rows as {lower-cased header: text}, starting under the header row.
+    Busy's masters XML (kind: items or parties) gives the same row shape."""
+    from . import busy
+    if busy.looks_like_xml(filename, data):
+        try:
+            return busy.master_rows(data, kind)
+        except busy.BusyFileProblem as e:
+            raise ImportProblem(str(e)) from e
     grid = _grid(filename, data)
     names = set(ITEM_COLS["name"]) | set(PARTY_COLS["name"])
     for i, row in enumerate(grid[:HEADER_SCAN]):
@@ -110,7 +117,7 @@ def _pick(row, names):
 
 
 def _unit(text):
-    w = _key(text)
+    w = _key(text).rstrip(".")  # Busy writes "Pcs.", "Kgs.", "Ctn.", "Ltr."
     return unit_from_word(w) or (w.endswith("s") and unit_from_word(w[:-1])) or "piece"
 
 
@@ -120,7 +127,7 @@ def unknown_units(rows):
     out = {}
     for row in rows:
         raw = _pick(row, ITEM_COLS["unit"])
-        w = _key(raw)
+        w = _key(raw).rstrip(".")
         if w and not (unit_from_word(w) or (w.endswith("s") and unit_from_word(w[:-1]))):
             out[raw] = out.get(raw, 0) + 1
     return out

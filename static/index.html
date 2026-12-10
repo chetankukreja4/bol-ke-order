@@ -179,10 +179,12 @@
   <div class="page-h">
     <div><h2>Orders</h2><p class="page-lead">Parchi dekhne ya print karne ke liye order kholo.</p></div>
     <div class="head-actions">
-      <a class="btn" href="/api/orders.csv?day=today&amp;mark=1">⬇ Aaj ki Busy CSV</a>
+      <button id="busyBills" class="btn" type="button">⬇ Aaj ke Busy bills</button>
+      <a class="btn btn-outline" href="/api/orders.csv?day=today&amp;mark=1">⬇ Aaj ki Busy CSV</a>
       <a class="btn btn-outline" href="/api/orders.csv">⬇ Review sheet</a>
     </div>
   </div>
+  <div id="busyBox" class="clarify hidden" aria-live="polite"></div>
   <section class="card">
     <div class="row ord-tools">
       <input id="ordSearch" type="search" placeholder="Party, order number ya item dhoondho" autocomplete="off" aria-label="Order dhoondho">
@@ -230,12 +232,13 @@
     <div class="card-h">
       <p class="sub">Customer jo naam sach mein bolte hain ("sarson ka tel", "parle") unhe spoken name mein daalo.</p>
       <div class="imports">
-        <label class="btn btn-outline btn-sm"><input id="impItems" type="file" accept=".csv,.xlsx" hidden>⬆ Busy / Excel se items laayein</label>
-        <label class="btn btn-outline btn-sm"><input id="impItemsAdd" type="file" accept=".csv,.xlsx" hidden>＋ Aur items jodo (purani list rahegi)</label>
-        <label class="btn btn-outline btn-sm"><input id="impParties" type="file" accept=".csv,.xlsx" hidden>⬆ Busy / Excel se parties laayein</label>
-        <label class="btn btn-outline btn-sm"><input id="impPartiesAdd" type="file" accept=".csv,.xlsx" hidden>＋ Aur parties jodo (purani list rahegi)</label>
+        <label class="btn btn-outline btn-sm"><input id="impItems" type="file" accept=".csv,.xlsx,.xml,.dat" hidden>⬆ Busy / Excel se items laayein</label>
+        <label class="btn btn-outline btn-sm"><input id="impItemsAdd" type="file" accept=".csv,.xlsx,.xml,.dat" hidden>＋ Aur items jodo (purani list rahegi)</label>
+        <label class="btn btn-outline btn-sm"><input id="impParties" type="file" accept=".csv,.xlsx,.xml,.dat" hidden>⬆ Busy / Excel se parties laayein</label>
+        <label class="btn btn-outline btn-sm"><input id="impPartiesAdd" type="file" accept=".csv,.xlsx,.xml,.dat" hidden>＋ Aur parties jodo (purani list rahegi)</label>
       </div>
     </div>
+    <p class="fine">Busy se sabse sahi: Busy mein Administration → Data Export Import → Data Export/Import (XML) → Export Data → Masters, Item aur Account tick karke export karein, wahi file (.DAT/.xml) yahan items aur parties dono ke liye chunein. Tab "Aaj ke Busy bills" mein naam bilkul Busy wale jaayenge.</p>
     <p class="fine">Busy nahi hai? Khaali Excel bharein: <a href="/api/items/template.xlsx">⬇ Items template</a> · <a href="/api/parties/template.xlsx">⬇ Parties template</a>. Bhar kar upar ke button se laayein.</p>
     <div id="impBox" class="clarify hidden" aria-live="polite"></div>
     <label class="fieldlabel" for="itemSearch">Item dhoondho</label>
@@ -384,6 +387,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=30"></script>
+<script src="/static/app.js?v=33"></script>
 </body>
 </html>

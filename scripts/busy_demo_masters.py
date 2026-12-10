@@ -11,6 +11,11 @@ the app (Items page: items and parties), so the app's names are the demo company
 Items and parties are the app's built-in sample ones (catalog.SAMPLE_*), none of them
 a real shop's. The company's own settings are copied from its export: Busy refuses
 an import whose settings differ from the company's.
+
+The settings of the made-up company used on the owner's laptop ("BKO Demo Traders",
+Busy 21 Demo Copy, one store) are kept in scripts/busy_demo_company.xml (no names or
+addresses in it): scripts/demo.py uses them, so demo.cmd makes Busy bill files that
+this company takes.
 """
 import sys
 from pathlib import Path
@@ -26,6 +31,21 @@ UNIT = {"carton": "Ctn.", "bag": "Bag", "packet": "Pkt.", "piece": "Pcs.", "kg":
 NEW_UNITS = {"Ctn.": "BOX-BOX", "Bag": "BAG-BAGS", "Pkt.": "PAC-PACKS", "Ltr.": "LTR-LITRE"}
 # MasterType codes Busy uses in MastersSummary (seen in its own exports).
 ACCOUNT, ITEM, UNIT_MASTER = 2, 6, 8
+
+
+COMPANY_FILE = Path(__file__).with_name("busy_demo_company.xml")
+
+
+def company() -> str:
+    """The demo company's Busy settings (Config, MasterConfiguration, Version)."""
+    return COMPANY_FILE.read_text(encoding="utf-8").strip()
+
+
+def known():
+    """What the demo company's Busy has, in the form the app keeps after a Busy import:
+    item names, party names and {item name lower: Busy unit}."""
+    return ([i["name"] for i in catalog.SAMPLE_ITEMS], [p["name"] for p in catalog.SAMPLE_PARTIES],
+            {i["name"].lower(): UNIT[i["unit"]] for i in catalog.SAMPLE_ITEMS})
 
 
 def build(export: bytes) -> bytes:

@@ -14,6 +14,15 @@ sample parties, and a few orders made by sending typed orders through the app's 
 API (parse, then save), exactly as staff would. They are marked as practice orders,
 so the Pilot tab shows no made-up numbers.
 
+Busy: the app treats the made-up Busy company on the laptop ("BKO Demo Traders",
+made with scripts/busy_demo_masters.py) as the shop's Busy: its 20 sample items and 7
+sample parties are "in Busy", and Busy bill files carry its settings, sale type
+Local-18%, and the date 1 April of this financial year (Busy's Demo Copy takes only
+1-15 April). So on stage: speak an order (not ticked practice), Orders -> "Aaj ke
+Busy bills", download, and import the file in that Busy company. --busy-date today
+puts the order day on the bills instead (a licensed Busy). The shop's pipe and tank
+items are not in that company, so an order with them is left out, with the reason.
+
 Still needs internet: speech-to-text (Sarvam, or the browser's recogniser). Carry a
 phone hotspot. With no internet at all, typing or pasting an order still works, and
 the Hindi read-back (local Piper voice) still speaks.
@@ -57,6 +66,24 @@ def seed(client):
     return saved
 
 
+def busy_setup():
+    """Make the app treat the demo Busy company as the shop's Busy (as after a Busy import)."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import busy_demo_masters as demo_busy
+    from app.main import _remember_busy_names
+    items, parties, units = demo_busy.known()
+    company = demo_busy.company()
+    _remember_busy_names("items", items, company, False, units)
+    _remember_busy_names("parties", parties, company, False)
+
+
+def april_first(today=None):
+    """1 April of the financial year of today: a date Busy's Demo Copy takes."""
+    from datetime import date
+    t = today or date.today()
+    return date(t.year if t.month >= 4 else t.year - 1, 4, 1).isoformat()
+
+
 def _online(host="api.sarvam.ai", port=443, timeout=3):
     try:
         socket.create_connection((host, port), timeout=timeout).close()
@@ -86,6 +113,8 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--lan", action="store_true",
                     help="also open it to other devices on this WiFi/hotspot (typing only: a phone mic needs HTTPS)")
+    ap.add_argument("--busy-date", default="april",
+                    help="date on Busy bill files: april (1 April, for Busy's Demo Copy; default), today, or YYYY-MM-DD")
     ap.add_argument("--db", default=DEMO_DB, help=argparse.SUPPRESS)  # tests
     args = ap.parse_args(argv)
 
@@ -96,6 +125,10 @@ def main(argv=None):
     os.environ["DB_PATH"] = args.db
     os.environ["BKO_DEMO"] = "1"  # "Demo reset" on the Pilot tab, to start clean between runs
     os.environ.pop("BKO_PIN", None)  # no PIN prompt on stage
+    # Busy bills for the demo Busy company (see busy_setup)
+    os.environ.setdefault("BKO_BUSY_SALE_TYPE", "Local-18%")
+    bill = {"april": april_first(), "today": ""}.get(args.busy_date, args.busy_date)
+    os.environ["BKO_BUSY_BILL_DATE"] = bill
     sys.path.insert(0, ROOT)
 
     from fastapi.testclient import TestClient
@@ -103,12 +136,15 @@ def main(argv=None):
 
     if fresh:
         orders = seed(TestClient(app))
+        busy_setup()
         print(f"Demo data ready: {args.db}")
         for o in orders:
             lines = ", ".join(f"{ln['qty']:g} {ln['unit']} {ln['name']}" for ln in o["lines"])
             print(f"  Order {o['id']} {o['party']}: {lines} ({o['status']})")
     else:
         print(f"Using the demo data from last time: {args.db}")
+    print(f"Busy bill files: demo Busy company, sale type {os.environ['BKO_BUSY_SALE_TYPE']}, "
+          f"bill date {bill or 'the order day'}")
     if args.seed_only:
         return 0
 

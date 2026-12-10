@@ -80,8 +80,15 @@ def _grid(filename, data):
     raise ImportProblem("Excel ko .xlsx ya CSV mein save karein")
 
 
-def read_table(filename, data):
-    """Rows as {lower-cased header: text}, starting under the header row."""
+def read_table(filename, data, kind="items"):
+    """Rows as {lower-cased header: text}, starting under the header row.
+    Busy's masters XML (kind: items or parties) gives the same row shape."""
+    from . import busy
+    if busy.looks_like_xml(filename, data):
+        try:
+            return busy.master_rows(data, kind)
+        except busy.BusyFileProblem as e:
+            raise ImportProblem(str(e)) from e
     grid = _grid(filename, data)
     names = set(ITEM_COLS["name"]) | set(PARTY_COLS["name"])
     for i, row in enumerate(grid[:HEADER_SCAN]):

@@ -1007,10 +1007,30 @@ function initItems() {
   $('itemForm').onsubmit = (e) => { e.preventDefault(); saveItem(); };
   $('itemDelete').onclick = deleteItem;
   $('partySearch').addEventListener('input', renderParties);
+  $('busyBills').onclick = busyBills;
   [['impItems', 'items'], ['impItemsAdd', 'items', true], ['impParties', 'parties'], ['impPartiesAdd', 'parties', true]].forEach(([id, kind, add]) => $(id).onchange = (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (f) previewImport(kind, f, !!add);
   });
+}
+
+// Busy Sales bills: the shop makes the bill straight from the phone order, so the day's
+// orders go into Busy as Sales bills (quantities only; rate and discount are put in Busy).
+async function busyBills() {
+  const box = $('busyBox');
+  box.classList.remove('hidden');
+  box.innerHTML = 'Aaj ke orders dekh rahe hain…';
+  let r;
+  try { r = await api('/api/busy/sales?day=today'); } catch (e) { box.innerHTML = esc(e.network ? 'Network nahi hai' : e.message); return; }
+  const left = r.left_out.map((x) => `<li>#${esc(x.id)} ${esc(x.party)}: ${esc(x.reason)}</li>`).join('');
+  const notChecked = !r.checked.items || !r.checked.parties
+    ? '<p class="fine">Items ya parties Busy ki XML se nahi aaye, isliye naam Busy se mila kar nahi dekhe. Busy import mein koi naam na mile to wo bill wahi rukega.</p>' : '';
+  box.innerHTML = `<p><b>${r.orders.length} order Busy bill banenge</b> (series ${esc(r.settings.series)}, ${esc(r.settings.sale_type)}, godown ${esc(r.settings.godown)}).</p>
+    <p class="fine">Rate aur discount file mein nahi hain: Busy mein har bill kholkar rate/discount daal kar save karein. Busy: Administration → Data Export Import → Data Export/Import (XML) → Import Data.</p>
+    ${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    <div class="row">${r.orders.length ? '<a class="btn" href="/api/busy/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
+    <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
+  $('busyClose').onclick = () => box.classList.add('hidden');
 }
 
 async function loadItems() {

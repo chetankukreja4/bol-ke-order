@@ -173,3 +173,18 @@ def test_shop_items_can_be_turned_off(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "off.db"))
     monkeypatch.setenv("BKO_SHOP_ITEMS", "0")
     assert len(db.list_items()) == len(catalog.SAMPLE_ITEMS)
+
+
+@pytest.mark.parametrize("reply,qty", [
+    ("1", 2), ("ek", 2), ("number 2", 2), ("2 wala", 2),  # an option number, not a quantity
+    ("doosra", 2), ("Silk wala", 2),
+    ("Silk wala, 5 piece", 5),  # a quantity said with the pick still counts
+])
+def test_option_number_answer_keeps_the_quantity(tank_shop, reply, qty):
+    """10 Dec: "2 Vectus tank 1000 litre" asks which model; answering "1" picked the first
+    model and also made the quantity 1."""
+    from app.dialog import answer
+    d = build_draft("Sharma Traders ko 2 Vectus tank 1000 litre kal")
+    assert d["question"]["type"] == "item"
+    d, _ = answer(d, reply)
+    assert d["lines"][0]["match"] == "ok" and d["lines"][0]["qty"] == qty

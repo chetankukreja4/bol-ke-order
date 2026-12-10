@@ -67,6 +67,8 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 
 (Time ho to: Display → Sales register / Day Book mein naye bill dikhao.)
 
+**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Demo company ke test bill 1-2 pehle hata do.)
+
 ## 5. Business (45 sec)
 
 - **Kaun dega paisa:** dukaan ka maalik. Interview wale wholesaler ne lagbhag **₹2,000 saal** bola aur apni dukaan mein test ke liye haan kaha.

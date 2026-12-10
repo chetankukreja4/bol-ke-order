@@ -82,8 +82,13 @@ def _grid(filename, data):
 
 def read_table(filename, data, kind="items"):
     """Rows as {lower-cased header: text}, starting under the header row.
-    Busy's masters XML (kind: items or parties) gives the same row shape."""
-    from . import busy
+    Busy's or Tally's masters XML (kind: items or parties) gives the same row shape."""
+    from . import busy, tally
+    if tally.looks_like_tally(data):
+        try:
+            return tally.master_rows(data, kind)
+        except tally.TallyFileProblem as e:
+            raise ImportProblem(str(e)) from e
     if busy.looks_like_xml(filename, data):
         try:
             return busy.master_rows(data, kind)

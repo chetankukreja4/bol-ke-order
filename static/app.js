@@ -1008,6 +1008,7 @@ function initItems() {
   $('itemDelete').onclick = deleteItem;
   $('partySearch').addEventListener('input', renderParties);
   $('busyBills').onclick = busyBills;
+  $('tallyBills').onclick = tallyBills;
   [['impItems', 'items'], ['impItemsAdd', 'items', true], ['impParties', 'parties'], ['impPartiesAdd', 'parties', true]].forEach(([id, kind, add]) => $(id).onchange = (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (f) previewImport(kind, f, !!add);
@@ -1016,6 +1017,25 @@ function initItems() {
 
 // Busy Sales bills: the shop makes the bill straight from the phone order, so the day's
 // orders go into Busy as Sales bills (quantities only; rate and discount are put in Busy).
+async function tallyBills() {
+  const box = $('busyBox');
+  box.classList.remove('hidden');
+  box.innerHTML = 'Aaj ke orders dekh rahe hain…';
+  let r;
+  try { r = await api('/api/tally/sales?day=today'); } catch (e) { box.innerHTML = esc(e.network ? 'Network nahi hai' : e.message); return; }
+  const left = r.left_out.map((x) => `<li>#${esc(x.id)} ${esc(x.party)}: ${esc(x.reason)}</li>`).join('');
+  const dated = r.bill_date && r.bill_date !== r.day
+    ? `<p><b>Bill ki date ${esc(r.bill_date.split('-').reverse().join('-'))} hogi</b> (order ${esc(r.day.split('-').reverse().join('-'))} ke; BKO_TALLY_BILL_DATE se tay).</p>` : '';
+  const notChecked = !r.checked.items || !r.checked.parties
+    ? '<p><b>Items ya parties Tally ki masters XML se nahi aaye</b>, isliye naam Tally se mila kar nahi dekhe. Tally: Export → Masters (XML) wali file items aur parties mein daalein.</p>' : '';
+  box.innerHTML = `<p><b>${r.orders.length} order Tally voucher banenge</b> (voucher type ${esc(r.settings.voucher_type)}, ledger ${esc(r.settings.sales_ledger)}).</p>
+    <p class="fine">Rate Tally ke item ke Standard Selling Price se lagega; kisi bill ka rate ya discount alag ho to Tally mein us voucher ko Alter karein. Tally: Import → Transactions → XML → ye file.</p>
+    ${dated}${left ? `<p>Ye Tally file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    <div class="row">${r.orders.length ? '<a class="btn" href="/api/tally/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
+    <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
+  $('busyClose').onclick = () => box.classList.add('hidden');
+}
+
 async function busyBills() {
   const box = $('busyBox');
   box.classList.remove('hidden');

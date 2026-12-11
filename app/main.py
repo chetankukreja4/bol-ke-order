@@ -959,28 +959,49 @@ def _busy_known():
             "units": json.loads(db.get_meta("busy_units") or "{}")}
 
 
+def _to_bill(o, again):
+    """How much of each line goes in a bill file now. An order nothing of which has gone
+    is billed in full (the pilot shop bills when it takes the order); once goods go, only
+    what went is billed, and a balance sent later is billed when it goes (owner, 11 Dec).
+    Minus what is already in a bill file, unless again=1 (the full file again)."""
+    went = o["status"] == "dispatched" or any(ln["sent"] for ln in o["lines"])
+    base = [ln["sent"] if went else ln["qty"] for ln in o["lines"]]
+    done = [0] * len(base) if again else o["billed"]
+    return [max(b - d, 0) for b, d in zip(base, done)]
+
+
 def _bill_rows(day, again):
-    """(day, orders for the bill file, orders already in an earlier file). An order already
-    exported (busy_exported_at) is left out unless again=1: a second import of the same
-    file would make every bill twice in Busy or Tally."""
+    """(day, orders as they go in the bill file, orders whose goods are all billed already,
+    orders billed only in part with a balance still to go, {id: quantities} to mark).
+    Importing the same file twice would make every bill twice in Busy or Tally, so what is
+    already in a file stays out unless again=1."""
     from .parser import today as _today
     d = _today().isoformat() if day in (None, "", "today") else day
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
         raise HTTPException(400, "day must be today or YYYY-MM-DD")
-    rows = db.orders_on_day(d)
-    sent = [o for o in rows if o.get("busy_exported_at")]
-    if not again:
-        rows = [o for o in rows if not o.get("busy_exported_at")]
-    return d, rows, [{"id": o["id"], "party": o["party"], "at": o["busy_exported_at"]} for o in sent]
+    rows, sent, pending, bills = [], [], [], {}
+    for o in db.orders_for_bills(d):
+        q = _to_bill(o, again)
+        left = [ln for ln in o["lines"] if ln["left"]] if o["status"] == "confirmed" else []
+        if any(q):
+            lines = [dict(ln, qty=x) for ln, x in zip(o["lines"], q) if x]
+            rows.append(dict(o, lines=lines))
+            bills[o["id"]] = q
+        elif any(o["billed"]):
+            sent.append({"id": o["id"], "party": o["party"], "at": o["busy_exported_at"]})
+        if left and (any(q) or any(o["billed"])) and any(ln["sent"] for ln in o["lines"]):
+            pending.append({"id": o["id"], "party": o["party"],
+                            "left": [f"{ln['left']:g} {ln['unit']} {ln['name']}" for ln in left]})
+    return d, rows, sent, pending, bills
 
 
 def _busy_sales(day, again=0):
-    d, rows, sent = _bill_rows(day, again)
+    d, rows, sent, pending, bills = _bill_rows(day, again)
     items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
     known = _busy_known()
     data, done, left = busy.sales_xml(rows, _bill_date(d), items_unit, known,
                                       company=db.get_meta("busy_company") or None)
-    return d, data, done, left, known, sent
+    return d, data, done, left, known, sent, pending, {i: bills[i] for i in done}
 
 
 def _bill_date(day, env="BKO_BUSY_BILL_DATE"):
@@ -998,8 +1019,9 @@ def _bill_date(day, env="BKO_BUSY_BILL_DATE"):
 def busy_sales_preview(day: str | None = None, again: int = 0):
     """What the Busy bill file for the day would hold: the orders that go in, the ones
     left out with why (staff enter those by hand) and the ones already in a file."""
-    d, _, done, left, known, sent = _busy_sales(day, again)
+    d, _, done, left, known, sent, pending, _ = _busy_sales(day, again)
     return {"day": d, "bill_date": _bill_date(d).isoformat(), "orders": done, "left_out": left, "already": sent,
+            "pending": pending,
             "settings": busy.settings(db.get_meta("busy_company") or None),
             "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None},
             "company": bool(db.get_meta("busy_company"))}
@@ -1010,29 +1032,29 @@ def busy_sales_xml(day: str | None = None, mark: int = 0, again: int = 0):
     """The day's orders as Busy Sales bills (Busy: Data Export/Import (XML) -> Import Data).
     Quantities only: staff put rate and discount in Busy before saving each bill.
     Orders already in an earlier file are left out unless again=1."""
-    d, data, done, _, _, _ = _busy_sales(day, again)
-    if mark:
-        db.mark_busy_exported([o["id"] for o in db.orders_on_day(d) if o["id"] in done and not o.get("busy_exported_at")])
+    d, data, done, _, _, _, _, bills = _busy_sales(day, again)
+    if mark and not again:
+        db.mark_billed(bills)
     # .DAT: Busy's Import Data file dialog shows only .dat / .zip files.
     return Response(data, media_type="application/octet-stream",
                     headers={"Content-Disposition": f'attachment; filename="busy-sales-{d}.DAT"'})
 
 
 def _tally_sales(day, again=0):
-    d, rows, sent = _bill_rows(day, again)
+    d, rows, sent, pending, bills = _bill_rows(day, again)
     items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
     known = _known("tally")
     data, done, left = tally.sales_xml(rows, _bill_date(d, "BKO_TALLY_BILL_DATE"), items_unit, known)
-    return d, data, done, left, known, sent
+    return d, data, done, left, known, sent, pending, {i: bills[i] for i in done}
 
 
 @app.get("/api/tally/sales")
 def tally_sales_preview(day: str | None = None, again: int = 0):
     """What the Tally voucher file for the day would hold, what is left out and why, and
     what already went in an earlier file."""
-    d, _, done, left, known, sent = _tally_sales(day, again)
+    d, _, done, left, known, sent, pending, _ = _tally_sales(day, again)
     return {"day": d, "bill_date": _bill_date(d, "BKO_TALLY_BILL_DATE").isoformat(), "orders": done,
-            "left_out": left, "already": sent, "settings": tally.settings(),
+            "left_out": left, "already": sent, "pending": pending, "settings": tally.settings(),
             "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None}}
 
 
@@ -1042,9 +1064,9 @@ def tally_sales_xml(day: str | None = None, mark: int = 0, again: int = 0):
     at each item's Standard Selling Price from Tally's masters. mark=1 ticks them as sent to the
     billing software (the same tick as the Busy file); orders already in an earlier file
     are left out unless again=1."""
-    d, data, done, _, _, _ = _tally_sales(day, again)
-    if mark:
-        db.mark_busy_exported([o["id"] for o in db.orders_on_day(d) if o["id"] in done and not o.get("busy_exported_at")])
+    d, data, done, _, _, _, _, bills = _tally_sales(day, again)
+    if mark and not again:
+        db.mark_billed(bills)
     return Response(data, media_type="application/xml",
                     headers={"Content-Disposition": f'attachment; filename="tally-sales-{d}.xml"'})
 

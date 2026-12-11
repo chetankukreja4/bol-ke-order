@@ -3,8 +3,9 @@ services:
     build: .
     image: bol-ke-order:latest
     ports:
-      # On a VPS keep this port closed in the firewall; Caddy (below) serves HTTPS.
-      - "${HOST_PORT:-8000}:8000"
+      # Only this computer by default: on a VPS Caddy (below) serves HTTPS over the Docker
+      # network. To open the app to phones on your Wi-Fi without HTTPS: HOST_BIND=0.0.0.0 in .env.
+      - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-8000}:8000"
     environment:
       # All optional. The app starts and works without them.
       - SARVAM_API_KEY=${SARVAM_API_KEY:-}

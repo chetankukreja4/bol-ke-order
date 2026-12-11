@@ -2,5 +2,14 @@
 # a free Let's Encrypt certificate for BKO_DOMAIN by itself; ports 80 and 443 must be open.
 {$BKO_DOMAIN} {
 	encode gzip
+	# biggest real upload is a 30 MB call recording
+	request_body {
+		max_size 35MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+		-Via
+	}
 	reverse_proxy bol-ke-order:8000
 }

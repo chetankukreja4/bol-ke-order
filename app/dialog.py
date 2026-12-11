@@ -15,6 +15,7 @@ from .textnorm import norm, numbers_in, readable
 
 
 
+MAX_LINES = 100  # more is a broken or hand-made draft, not a shop's order
 MAX_QTY = 9999  # more than this is almost surely mis-heard ("das hazaar"?): ask again
 TWO_PARTIES = "Do party ka naam aaya. Ek order ek party ka hota hai; doosri party ka order alag se karein."
 
@@ -734,11 +735,16 @@ def _validate(d):
         return "Unknown party"
     if not d.get("lines"):
         return "No items"
+    if len(d["lines"]) > MAX_LINES:
+        return f"Ek order mein {MAX_LINES} items tak"
+    if d.get("edit_of") is not None and (isinstance(d["edit_of"], bool) or not isinstance(d["edit_of"], int)
+                                         or not 1 <= d["edit_of"] <= 10 ** 9):
+        return "Order theek se nahi aaya. Dobara bolein."
     for ln in d["lines"]:
         if not ln.get("item") or ln.get("match") != "ok":
             return f"Item not confirmed: {ln.get('item_text')}"
         q = _qty(ln.get("qty"))
-        if q is None or ln.get("qty_alts") or q <= 0:
+        if q is None or ln.get("qty_alts") or q < 0.01:
             return f"Quantity not confirmed: {ln['item'].get('name')}"
         if ln["item"].get("code") not in ITEMS_BY_CODE:
             return "Unknown item code"

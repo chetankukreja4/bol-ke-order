@@ -5,6 +5,7 @@ import csv
 from datetime import date
 import hashlib
 import hmac
+import secrets
 import ipaddress
 import time
 import io
@@ -34,10 +35,11 @@ def _load_dotenv(path=os.path.join(os.path.dirname(__file__), "..", ".env")):
 _load_dotenv()
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import db, stt
 from . import catalog
@@ -52,7 +54,8 @@ STATIC = os.path.join(os.path.dirname(__file__), "..", "static")
 MAX_UPLOAD = 30 * 1024 * 1024
 ALLOWED = (".m4a", ".ogg", ".oga", ".opus", ".mp3", ".wav", ".webm", ".aac", ".mp4")
 
-app = FastAPI(title="Bol-ke-Order")
+# no public API docs: they map every route for anyone (security report M-03)
+app = FastAPI(title="Bol-ke-Order", docs_url=None, redoc_url=None, openapi_url=None)
 PIN_COOKIE = "bko_pin"
 
 
@@ -69,6 +72,43 @@ def _pin_hash(pin):
     return hashlib.sha256(f"bko:{pin}".encode()).hexdigest()
 
 
+SESSION_DAYS = 30
+_secret_cache = []
+
+
+def _secret():
+    """A random server secret kept in the database: the login cookie is signed with it, so the
+    cookie never gives away the PIN (security report H-01). A new secret signs every phone out."""
+    if not _secret_cache:
+        s = db.get_meta("session_secret")
+        if not s:
+            s = secrets.token_hex(32)
+            db.set_meta("session_secret", s)
+        _secret_cache.append(s)
+    return _secret_cache[0]
+
+
+def new_secret():
+    _secret_cache.clear()
+    db.set_meta("session_secret", secrets.token_hex(32))
+
+
+def _session(pin, issued=None):
+    issued = int(time.time()) if issued is None else int(issued)
+    mac = hmac.new(_secret().encode(), f"{pin}|{issued}".encode(), hashlib.sha256).hexdigest()
+    return f"{issued}.{mac}"
+
+
+def _session_ok(cookie, pin):
+    try:
+        issued = int(str(cookie).split(".", 1)[0])
+    except ValueError:
+        return False
+    if not 0 <= time.time() - issued <= SESSION_DAYS * 86400:
+        return False
+    return _same(cookie, _session(pin, issued))
+
+
 def _same(a, b):
     """Constant-time compare that never raises on non-ASCII text."""
     return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
@@ -81,9 +121,47 @@ async def shop_pin(request, call_next):
     pin = os.getenv("BKO_PIN", "").strip()
     path = request.url.path
     if pin and path.startswith("/api/") and path != "/api/login":
-        if not _same(request.cookies.get(PIN_COOKIE, ""), _pin_hash(pin)):
+        if not _session_ok(request.cookies.get(PIN_COOKIE, ""), pin):
             return JSONResponse({"detail": "PIN chahiye", "error": "pin"}, status_code=401)
-    return await call_next(request)
+    resp = await call_next(request)
+    # browser safety headers (security report M-02); a content policy needs the inline script moved first
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    resp.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
+    if request.url.scheme == "https":
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return resp
+
+
+@app.exception_handler(RequestValidationError)
+async def _bad_request(request, exc):
+    """A short answer, never the request echoed back (security report I-02)."""
+    return JSONResponse({"detail": "Request theek nahi hai", "error": "invalid"}, status_code=422)
+
+
+@app.exception_handler(OverflowError)
+async def _too_big(request, exc):
+    """A number too big for the database (/api/orders/99999999999999999999): not a 500."""
+    return JSONResponse({"detail": "Number bahut bada hai", "error": "invalid"}, status_code=400)
+
+
+_paid_calls = {}
+PAID_LIMITS = {"speak": 60, "transcribe": 15}  # per phone per minute (security report M-06)
+
+
+def _paid_ok(request, kind):
+    """Sarvam costs money per call: one phone (or a copied cookie) cannot loop it."""
+    now = time.monotonic()
+    key = (kind, _client(request))
+    recent = [t for t in _paid_calls.get(key, []) if now - t < 60]
+    if len(_paid_calls) > 5000:
+        _paid_calls.clear()
+    if len(recent) >= PAID_LIMITS[kind]:
+        _paid_calls[key] = recent
+        return False
+    _paid_calls[key] = recent + [now]
+    return True
 
 
 def _client(request):
@@ -100,7 +178,7 @@ def _client(request):
 
 
 class PinIn(BaseModel):
-    pin: str
+    pin: str = Field(max_length=64)
 
 
 @app.post("/api/login")
@@ -119,7 +197,22 @@ def login(body: PinIn, request: Request):
         raise HTTPException(401, "PIN galat hai")
     resp = JSONResponse({"ok": True})
     if pin:
-        resp.set_cookie(PIN_COOKIE, _pin_hash(pin), httponly=True, samesite="lax", max_age=60 * 60 * 24 * 90)
+        resp.set_cookie(PIN_COOKIE, _session(pin), httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https", max_age=SESSION_DAYS * 86400)
+    return resp
+
+
+class LogoutIn(BaseModel):
+    all: bool = False
+
+
+@app.post("/api/logout")
+def logout(body: LogoutIn | None = None):
+    """Sign this phone out; all=true signs every phone out (a lost phone, staff left)."""
+    if body and body.all:
+        new_secret()
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(PIN_COOKIE)
     return resp
 catalog.replace_items(db.list_items())  # the shop's own item list from SQLite
 catalog.replace_parties(db.list_parties())  # and its parties
@@ -127,7 +220,7 @@ catalog.replace_parties(db.list_parties())  # and its parties
 
 class DispatchTextIn(BaseModel):
     text: str
-    order_ids: list[int] = []  # the orders being discussed, from the previous turn
+    order_ids: list[int] = Field(default=[], max_length=20)  # the orders being discussed, from the previous turn
     mode: str | None = None
 
 
@@ -177,7 +270,9 @@ def config():
 
 
 @app.post("/api/transcribe")
-async def transcribe(file: UploadFile = File(...)):
+async def transcribe(request: Request, file: UploadFile = File(...)):
+    if not _paid_ok(request, "transcribe"):
+        raise HTTPException(429, "Bahut zyada recording ek saath. Ek minute baad try karein.")
     name = (file.filename or "audio").lower()
     if not name.endswith(ALLOWED):
         raise HTTPException(400, "Use m4a, ogg, mp3, wav or webm audio")
@@ -213,6 +308,8 @@ def _clean_item(body: ItemIn):
         raise HTTPException(400, "Item code: 1-12 letters or numbers, e.g. SP04")
     if not name or len(name) > 80:
         raise HTTPException(400, "Item name chahiye (80 letters tak)")
+    if name[0] in "=+-@":  # would be a formula in a spreadsheet (security report P-08)
+        raise HTTPException(400, "Item name = + - @ se shuru nahi ho sakta")
     if body.unit not in UNITS:
         raise HTTPException(400, f"Unit must be one of: {', '.join(UNITS)}")
     group = body.group or None
@@ -530,6 +627,7 @@ def create_order(body: DraftIn):
         raise HTTPException(400, err)
     # names come from the shop's own lists, never from the browser's copy of the draft
     d = copy.deepcopy(body.draft)
+    d["stats"] = pilot.clean_stats(d.get("stats"), d)  # the browser's numbers are checked, never taken as sent
     d["party"]["party"]["name"] = catalog.PARTIES_BY_CODE[d["party"]["party"]["code"]]["name"]
     for ln in d["lines"]:
         ln["item"]["name"] = catalog.ITEMS_BY_CODE[ln["item"]["code"]]["name"]
@@ -631,7 +729,21 @@ def _learnable(words):
     from .textnorm import norm
     w = norm(words or "").strip()
     generic = {norm(x) for ws in catalog.GROUP_WORDS.values() for x in ws}
+    if all(t in _HELPER_WORDS for t in w.split()):  # "laga", "bhej do": a verb, not an item's name
+        return ""
     return w if len(w) >= 3 and any(ch.isalpha() for ch in w) and w not in generic else ""
+
+
+_HELPER_WORDS = {"laga", "lagao", "lagado", "lagana", "lagaye", "de", "do", "dena", "dedo", "dijiye", "kar", "karo",
+                 "kardo", "karna", "bhej", "bhejo", "bhejdo", "bhejna", "bhejiye", "daal", "dal", "dalo", "daaldo",
+                 "rakh", "rakho", "likh", "likho", "chahiye", "aur", "bhi", "wala", "wali", "wale"}
+
+
+def _forget_bad_learned():
+    for row in db.list_learned():
+        if not _learnable(row.get("words")):
+            db.delete_learned(row["id"])
+    catalog.replace_items(db.list_items())
 
 
 def _learn(code, heard, source, order_id=None):
@@ -822,7 +934,7 @@ async def restore(file: UploadFile = File(...), confirm: str = Form("")):
         raise HTTPException(400, "Pakka karne ke liye RESTORE likhein")
     data = await file.read(MAX_RESTORE + 1)
     if len(data) > MAX_RESTORE:
-        raise HTTPException(400, "Backup 200 MB se bada hai")
+        raise HTTPException(400, "Backup 50 MB se bada hai")
     fd, path = tempfile.mkstemp(suffix=".db")
     with os.fdopen(fd, "wb") as f:
         f.write(data)
@@ -832,12 +944,13 @@ async def restore(file: UploadFile = File(...), confirm: str = Form("")):
         raise HTTPException(400, str(e))
     finally:
         os.remove(path)
+    _secret_cache.clear()  # the restored database has its own secret: phones log in again
     catalog.replace_items(db.list_items())
     catalog.replace_parties(db.list_parties())
     return {"restored": True, "orders": len(db.list_orders(100000)), "old_copy": os.path.basename(kept)}
 
 
-MAX_RESTORE = 200 * 1024 * 1024
+MAX_RESTORE = 50 * 1024 * 1024  # a real backup is well under 1 MB
 
 
 def _csv_reply(header, rows, name):
@@ -981,6 +1094,10 @@ def _bill_rows(day, again):
     from .parser import today as _today
     d = _today().isoformat() if day in (None, "", "today") else day
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+        raise HTTPException(400, "day must be today or YYYY-MM-DD")
+    try:
+        date.fromisoformat(d)  # 2026-13-45: shaped right, still no such day
+    except ValueError:
         raise HTTPException(400, "day must be today or YYYY-MM-DD")
     rows, sent, pending, bills = [], [], [], {}
     for o in db.orders_for_bills(d):
@@ -1209,9 +1326,11 @@ class SpeakIn(BaseModel):
 
 
 @app.post("/api/speak")
-async def speak(body: SpeakIn):
+async def speak(body: SpeakIn, request: Request):
     """One line the app says, in the owner's chosen voice (Sarvam "ritu") or the local
     Piper voice. 503 when neither is there: the browser then uses its own voice."""
+    if not _paid_ok(request, "speak"):
+        raise HTTPException(429, "Bahut zyada awaaz ek saath")
     if not tts.available():
         return JSONResponse({"error": "voice_not_installed"}, status_code=503)
     if not tts.clean(body.text):
@@ -1244,3 +1363,6 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+_forget_bad_learned()  # at start: wrong learned words left by older code

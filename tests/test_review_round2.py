@@ -57,7 +57,7 @@ def test_sizes_still_work():
 
 @pytest.mark.parametrize("said,line", [
     ("एबीसी को साढ़े तीन सौ पैकेट मैगी कल", ("MG01", 350, "packet")),
-    ("बिट्टू को 3 लीटर तेल कल", ("OL01", 3, "litre")),
+    ("बिट्टू को 3 लीटर सरसों का तेल कल", ("OL02", 3, "litre")),
     ("ABC ko dedh hazaar packet maggi kal", ("MG01", 1500, "packet")),
     ("ABC ko sava sau packet maggi kal", ("MG01", 125, "packet")),
 ])

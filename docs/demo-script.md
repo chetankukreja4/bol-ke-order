@@ -23,13 +23,15 @@ Home tab → **"Order bolo"** daba ke rakho (ya ek tap = lock) aur bolo:
 
 > **"ABC wale ko 10 carton sabun, 5 carton tel, kal bhej dena"**
 
-App bolega: *"ABC Traders, 10 carton soap, 5 carton Fortune Refined Oil, delivery kal. Kaun sa soap brand?"*
+App bolega: *"ABC Traders, 10 carton soap, 5 carton tel, delivery kal. Kaun sa soap brand?"*
 
-Jury se: "Sabun kaunsa? Ye guess nahi karta, poochhta hai. Screen pe left mein jo suna, right mein jo samjha."
+Jury se: "Sabun kaunsa, tel kaunsa? Ye guess nahi karta, poochhta hai. Screen pe left mein jo suna, right mein jo samjha."
 
-Jawab bolo: **"Lux"** → *"…10 carton Lux Soap… Sahi hai?"*
+Jawab bolo: **"Lux"** → *"Lux Soap, 10 carton. Kaun sa tel brand?"* → **"Fortune"** → *"Fortune Refined Oil, 5 carton. Sahi hai?"*
 
-Galti sudhaaro: **"nahi, aath carton"** → *"…8 carton Lux Soap…"*. "Poora order dobara nahi, sirf wo line badli."
+Galti sudhaaro: **"nahi, Lux aath carton"** → *"Lux Soap ab 8 carton."*. "Poora order dobara nahi bolta, sirf jo badla." Poora sunna ho to **"pura order sunao"**.
+
+(12 Dec se: har jawab ke baad app sirf badlaav bolti hai, aur "tel" pe Fortune khud nahi chunti. QA report ke baad.)
 
 **"haan pakka"** (ya ✔ Haan, pakka) → parchi ban gayi. 💬 WhatsApp / 🖨 Print dikhao (sirf dikhana, bhejna nahi).
 

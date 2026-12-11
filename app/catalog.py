@@ -19,9 +19,9 @@ SAMPLE_ITEMS = [
      "aliases": ["lifebuoy", "lifeboy", "laifboy", "lifebuoy sabun", "lifebuoy soap"]},
     {"code": "SP03", "name": "Dettol Soap", "unit": "carton", "group": "soap",
      "aliases": ["dettol", "detol", "dettol sabun", "dettol soap"]},
-    {"code": "OL01", "name": "Fortune Refined Oil 1L", "unit": "carton", "group": None,
-     "aliases": ["tel", "oil", "refined", "refind", "fortune", "fortune oil", "refined tel", "tail"]},
-    {"code": "OL02", "name": "Mustard Oil 1L", "unit": "carton", "group": None,
+    {"code": "OL01", "name": "Fortune Refined Oil 1L", "unit": "carton", "group": "oil",
+     "aliases": ["refined", "refind", "fortune", "fortune oil", "refined tel", "fortune tel"]},
+    {"code": "OL02", "name": "Mustard Oil 1L", "unit": "carton", "group": "oil",
      "aliases": ["sarson", "sarso", "sarson tel", "sarson ka tel", "mustard", "mustard oil", "kachi ghani"]},
     {"code": "DT01", "name": "Surf Excel 1kg", "unit": "carton", "group": "detergent",
      "aliases": ["surf", "surf excel", "sarf", "surf exel"]},
@@ -60,8 +60,10 @@ GROUP_WORDS = {
     "soap": ["sabun", "saboon", "sabon", "soap", "sop"],
     "detergent": ["detergent", "powder", "kapde ka powder", "washing powder"],
     "dal": ["dal", "daal", "dhal"],
+    # "tel" is two items (refined and mustard): asked, never Fortune on its own (QA report, 12 Dec)
+    "oil": ["tel", "oil", "tail"],
 }
-GROUP_LABEL = {"soap": "soap", "detergent": "powder", "dal": "dal"}
+GROUP_LABEL = {"soap": "soap", "detergent": "powder", "dal": "dal", "oil": "tel"}
 
 SAMPLE_PARTIES = [
     {"code": "P01", "name": "ABC Traders", "aliases": ["abc", "a b c", "abc traders", "abc wale", "ebc", "ebisi", "e bi si"]},

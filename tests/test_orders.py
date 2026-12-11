@@ -71,7 +71,8 @@ def test_similar_party_names_ask():
 def test_correction_changes_only_that_line():
     d = build_draft("ABC wale ko 10 carton sabun, 5 carton tel, kal bhej dena")
     d, _ = answer(d, "Lux")
-    d, _ = answer(d, "nahi, aath carton")
+    d, _ = answer(d, "Fortune")  # "tel" is two oils: asked since the 12 Dec QA report
+    d, _ = answer(d, "nahi, Lux aath carton")
     assert [(l["item"]["code"], l["qty"]) for l in d["lines"]] == [("SP01", 8), ("OL01", 5)]
     d, _ = answer(d, "nahi, tel 6 carton")
     assert [(l["item"]["code"], l["qty"]) for l in d["lines"]] == [("SP01", 8), ("OL01", 6)]
@@ -85,6 +86,7 @@ def test_nothing_saved_until_confirm():
     d, action = answer(d, "haan pakka")
     assert action == "repeat"  # still a question open
     d, _ = answer(d, "dettol")
+    d, _ = answer(d, "fortune")
     d, action = answer(d, "haan, pakka")
     assert action == "confirm" and validate_for_save(d) is None
 

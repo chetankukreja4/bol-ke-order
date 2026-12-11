@@ -16,7 +16,7 @@ def _js():
 
 
 def _speak(js):
-    return js[js.index("async function speak(text)"):js.index("async function browserSpeak(text)")]
+    return js[js.index("async function speak(text)"):js.index("async function browserSpeak(")]
 
 
 def test_server_voice_reuses_one_unlocked_audio_element():

@@ -3,8 +3,8 @@
 A voice-first order taker for Indian wholesale shops. Staff speak the order in Hinglish, upload the customer's call recording or WhatsApp voice note, or paste a call transcript. The app shows what it heard next to what it understood, reads the order back, asks **one question at a time** about anything unclear, and saves **only after "haan, pakka"**. It then prints a parchi and gives a CSV for entry into billing software such as Busy. Dispatch is recorded by voice too.
 
 > "ABC wale ko 10 carton sabun, 5 carton tel, kal bhej dena"
-> → *"ABC Traders, 10 carton soap, 5 carton Fortune Refined Oil, delivery kal. Kaun sa soap brand?"*
-> → "Lux" → "nahi, aath carton" → "haan, pakka" → **Parchi #1 saved**
+> → *"ABC Traders, 10 carton soap, 5 carton tel, delivery kal. Kaun sa soap brand?"*
+> → "Lux" → *"Lux Soap, 10 carton. Kaun sa tel brand?"* → "Fortune" → "nahi, Lux aath carton" → *"Lux Soap ab 8 carton."* → "haan, pakka" → **Parchi #1 saved**
 
 Built for **Build for Bharat (Scaler × Flow), Round 2**, theme *Livelihoods and small business*. New to the project? Read **[HANDOFF.md](HANDOFF.md)**.
 

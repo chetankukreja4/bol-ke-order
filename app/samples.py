@@ -2,7 +2,7 @@
 
 TEST_PHRASES = [
     {"text": "ABC wale ko 10 carton sabun, 5 carton tel, kal bhej dena",
-     "expect": {"party": "P01", "lines": [("?soap", 10), ("OL01", 5)], "ask": "Kaun sa soap brand?"}},
+     "expect": {"party": "P01", "lines": [("?soap", 10), ("?oil", 5)], "ask": "Kaun sa soap brand?"}},
     {"text": "Gupta ji ko das peti Lux aur pachees bori cheeni parso",
      "expect": {"party": "P04", "lines": [("SP01", 10), ("SG01", 25)]}},
     {"text": "Hello bhai kaise ho? Haan, Bittu store ke liye twenty five carton Maggi, rate thoda kam karo, aur 3 bori atta kal",

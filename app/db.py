@@ -502,7 +502,26 @@ def list_items():
                 c.execute("INSERT OR IGNORE INTO items (code, name, unit, grp, aliases, pos) VALUES (?,?,?,?,?,?)",
                           (it["code"], it["name"], it["unit"], it["group"], json.dumps(it["aliases"]), n))
             c.execute("INSERT INTO meta (k, v) VALUES ('items_seeded', '1')")
+        _oil_group_upgrade(c)
         return [_item(r) for r in c.execute("SELECT * FROM items ORDER BY pos, code")]
+
+
+def _oil_group_upgrade(c):
+    """Once per database (12 Dec QA report): in the sample list "tel" was a spoken name of Fortune,
+    so "tel dena" picked Fortune with mustard oil on the list too. The two sample oils become a
+    group, and the app asks "Kaun sa tel?". Only the sample rows, unchanged by name, are touched;
+    words the shop taught stay."""
+    if c.execute("SELECT 1 FROM meta WHERE k='oil_group_1212'").fetchone():
+        return
+    for code, name in (("OL01", "Fortune Refined Oil 1L"), ("OL02", "Mustard Oil 1L")):
+        r = c.execute("SELECT * FROM items WHERE code=? AND name=? AND grp IS NULL", (code, name)).fetchone()
+        if not r:
+            continue
+        aliases = [a for a in json.loads(r["aliases"]) if a not in ("tel", "oil", "tail")]
+        if code == "OL01" and "fortune tel" not in aliases:
+            aliases.append("fortune tel")
+        c.execute("UPDATE items SET grp='oil', aliases=? WHERE code=?", (json.dumps(aliases), code))
+    c.execute("INSERT INTO meta (k, v) VALUES ('oil_group_1212', '1')")
 
 
 SHOP_ITEMS = os.path.join(os.path.dirname(__file__), "shop_items.csv")

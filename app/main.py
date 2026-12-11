@@ -194,6 +194,9 @@ async def transcribe(file: UploadFile = File(...)):
         result = await stt.transcribe_file(path)
     except stt.KeyNotSet as e:
         return JSONResponse({"error": "key_not_set", "message": str(e)}, status_code=503)
+    except stt.NoCredits as e:  # the phone switches to its own recogniser and says so
+        print("WARNING: Sarvam speech-to-text: no credits (402)", flush=True)
+        return JSONResponse({"error": "no_credits", "message": str(e)}, status_code=503)
     except stt.AudioError as e:
         return JSONResponse({"error": "audio", "message": str(e)}, status_code=502)
     finally:
@@ -1216,8 +1219,11 @@ async def speak(body: SpeakIn):
     try:
         audio, kind = await asyncio.to_thread(tts.speak, body.text)
     except Exception as e:  # a broken model must never break the order flow
-        return JSONResponse({"error": "tts", "message": str(e)[:200]}, status_code=502)
-    return Response(content=audio, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
+        return JSONResponse({"error": "tts", "message": (tts.last_problem or str(e))[:200]}, status_code=502)
+    headers = {"Cache-Control": "private, max-age=86400"}
+    if tts.engine() == "sarvam" and tts.last_problem:  # the local voice spoke instead of "ritu": not kept, and said
+        headers = {"Cache-Control": "no-store", "X-Voice-Note": tts.last_problem}
+    return Response(content=audio, media_type=kind, headers=headers)
 
 
 @app.get("/healthz")

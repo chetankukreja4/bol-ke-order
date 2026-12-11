@@ -133,6 +133,8 @@ async function speak(text) {
       const r = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       if (gen !== speakGen) return false; // stopped while the voice was on its way
       if (r.ok) {
+        const note = r.headers.get('X-Voice-Note'); // "ritu" could not speak; the local voice did
+        if (note) voiceIssue(note);
         const blob = await r.blob();
         if (gen !== speakGen) return false;
         const url = URL.createObjectURL(blob);
@@ -157,7 +159,9 @@ async function speak(text) {
         if (played) return gen === speakGen;
         if (gen !== speakGen) return false;
       } else if (r.status !== 401) {
-        voiceIssue(`server ${r.status}`);
+        let why = `server ${r.status}`;
+        try { why = (await r.json()).message || why; } catch (_) {}
+        voiceIssue(why);
       }
     } catch (_) { /* network: fall back to the browser voice */ }
   }
@@ -199,10 +203,20 @@ function micEngine() {
   let pick = null; try { pick = localStorage.getItem('bko-mic'); } catch (_) {}
   const sarvamOk = state.cfg?.server_stt && hasRecorder();
   if (pick === 'browser' && SR) return 'browser';
-  if (sarvamOk) return 'sarvam';
+  if (sarvamOk && !state.sttDown) return 'sarvam';
   return SR ? 'browser' : (hasRecorder() ? 'record' : 'none');
 }
 const micAvailable = () => micEngine() !== 'none';
+// Sarvam has no credits (12 Dec, the day before the finale): from now on this page uses the
+// phone's own recogniser, and says so once, instead of a mic that silently gives nothing.
+function sttDown(e) {
+  if (e?.data?.error !== 'no_credits') return false;
+  state.sttDown = true;
+  toast('Sarvam ke credits khatam. Ab phone ka apna recogniser chalega: dobara bolein.', 6000);
+  const pill = $('pills').querySelector('[data-mic]');
+  if (pill) { pill.outerHTML = micPill(); $('pills').querySelector('[data-mic]')?.addEventListener('click', toggleMic); }
+  return true;
+}
 const blobExt = (type) => (/mp4|aac|m4a/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm');
 
 // Starts capture (+ a recording kept for retries).
@@ -326,6 +340,7 @@ function startCapture({ onInterim, onAutoStop }) {
         if (r.transcript && r.transcript.trim()) return { ...base, text: r.transcript.trim(), conf: null, source: 'server' };
         return { ...base, conf: null }; // Sarvam heard nothing: keep the browser's text, if any
       } catch (e) {
+        if (sttDown(e)) return base;
         toast(e.network ? 'Network slow hai — browser wala text use kar rahe hain' : `Sarvam: ${e.message}`);
         return base;
       }
@@ -514,6 +529,7 @@ async function sendRecording() {
   } catch (e) {
     st.className = 'status bad';
     if (e.data?.error === 'key_not_set') st.textContent = 'Speech key not set on server (SARVAM_API_KEY). Type the order, or use live mic in Chrome.';
+    else if (e.data?.error === 'no_credits') { sttDown(e); st.textContent = 'Sarvam ke credits khatam: recording ka text abhi nahi ban sakta. Order bol ke (phone ka recogniser) ya likh ke dein.'; }
     else if (e.network) st.textContent = 'Network nahi hai. Recording rakhi hai — "Send again" dabayein.';
     else st.textContent = e.message;
     $('trRetry').classList.toggle('hidden', !state.blob);

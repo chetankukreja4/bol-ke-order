@@ -99,7 +99,7 @@ UNITS = {
     "carton": ["carton", "kartan", "kartun", "cartoon", "kartoon", "karton", "peti", "box", "dabba", "dibba", "cartons", "ctn", "ctns"],
     "bag": ["bori", "bora", "bag", "katta", "katte", "kattey", "bags", "boriya"],
     "packet": ["packet", "pkt", "paket", "packets", "pack", "paiket", "pakit", "pakat"],
-    "piece": ["piece", "pc", "pcs", "nag", "pieces", "pis", "pees"],
+    "piece": ["piece", "pc", "pcs", "nag", "pieces", "pis", "pees", "nos"],  # "Nos": Tally's usual unit
     "kg": ["kg", "kilo", "kilogram", "kgs"],
     "litre": ["litre", "liter", "ltr", "ltrs", "litres", "litar", "leetar"],
     "dozen": ["dozen", "darjan", "dajan", "dazan", "dz", "dzn", "doz"],

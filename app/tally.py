@@ -60,7 +60,7 @@ def _root(data):
     if len(data) > MAX_XML:
         raise TallyFileProblem("File 8 MB se badi hai")
     text = _text(data)
-    if "<!DOCTYPE" in text[:2000] or "<!ENTITY" in text[:2000]:
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:  # anywhere: a long comment can push it past the start
         raise TallyFileProblem("Ye Tally ki XML file nahi lagti")
     text = re.sub(r"<\?xml[^>]*\?>", "", _BAD_REF.sub("", text), count=1)
     try:

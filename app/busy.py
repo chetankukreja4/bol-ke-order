@@ -41,7 +41,7 @@ def looks_like_xml(filename, data):
 def _root(data):
     if len(data) > MAX_XML:
         raise BusyFileProblem("File 8 MB se badi hai")
-    if b"<!DOCTYPE" in data[:2000] or b"<!ENTITY" in data[:2000]:
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:  # anywhere: a long comment can push it past the start
         raise BusyFileProblem("Ye Busy ki XML file nahi lagti")
     try:
         root = ET.fromstring(data)

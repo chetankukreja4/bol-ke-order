@@ -11,6 +11,12 @@ item and party names stay in Roman letters, where the English reading is what
 shops say ("Lux Soap", "Fortune Refined Oil"). Digits are read in Hindi.
 
 Get the model: python scripts/get_voice.py (the Docker image does it at build).
+
+The owner's chosen voice (from the samples on 9 Dec: Sarvam Bulbul v3 "ritu",
+a woman's voice) is used when SARVAM_API_KEY is set: Sarvam's text-to-speech,
+online and paid (about Rs 3 per 1,000 characters, so a read-back line costs
+paise; every line is cached). If Sarvam fails or there is no key, Piper speaks.
+BKO_TTS=piper keeps Piper only; BKO_TTS_SPEAKER picks another Bulbul voice.
 """
 import io
 import os
@@ -21,10 +27,16 @@ import threading
 import wave
 from collections import OrderedDict
 
+import base64
+
+import httpx
+
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 VOICE = "hi_IN-pratham-medium"
 MODEL_PATH = os.getenv("BKO_VOICE_MODEL", os.path.join(ROOT, "models", f"{VOICE}.onnx"))
 MAX_CHARS = 600  # a read-back is a few hundred characters
+SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
+SARVAM_TTS_MODEL = "bulbul:v3"
 CACHE_SIZE = 300
 
 # Every Hinglish word the app itself says, in Devanagari. Names and English
@@ -133,7 +145,24 @@ def spoken_sizes(text):
     return re.sub(r"([ऀ-ॿ])(?=[A-Za-z])", r"\1 ", t)  # "डेढ़hp" -> "डेढ़ hp"
 
 
+def engine() -> str:
+    """'sarvam' (the owner's chosen voice, needs the key) or 'piper' (local)."""
+    want = os.getenv("BKO_TTS", "").strip().lower()
+    if want != "piper" and os.getenv("SARVAM_API_KEY"):
+        return "sarvam"
+    return "piper"
+
+
+def speaker() -> str:
+    return os.getenv("BKO_TTS_SPEAKER", "").strip().lower() or "ritu"
+
+
 def available() -> bool:
+    """Some server voice can speak: Sarvam (key set) or the local Piper model."""
+    return engine() == "sarvam" or piper_available()
+
+
+def piper_available() -> bool:
     if not os.path.exists(MODEL_PATH):
         return False
     try:
@@ -174,14 +203,38 @@ def _synthesize(text: str):
     return wav, "audio/wav"
 
 
+def _sarvam(text: str):
+    """(mp3 bytes, content type) from Sarvam Bulbul in the chosen voice."""
+    r = httpx.post(SARVAM_TTS_URL, timeout=20, headers={"api-subscription-key": os.getenv("SARVAM_API_KEY", "")},
+                   json={"text": text, "language_code": "hi-IN", "model": SARVAM_TTS_MODEL,
+                         "speaker": speaker(), "output_audio_codec": "mp3", "pace": 1.0})
+    r.raise_for_status()
+    audios = r.json().get("audios") or []
+    if not audios:
+        raise ValueError("Sarvam gave no audio")
+    return base64.b64decode("".join(audios)), "audio/mpeg"
+
+
 def speak(text: str):
-    """Audio for one line the app says, from the cache when said before."""
+    """Audio for one line the app says, from the cache when said before: the chosen
+    Sarvam voice when the key is set, else (or when Sarvam fails) Piper."""
     line = to_speech_text(text)
-    if line in _cache:
-        _cache.move_to_end(line)
-        return _cache[line]
-    out = _synthesize(line)
-    _cache[line] = out
+    use = engine()
+    key = (use, speaker() if use == "sarvam" else "", line)
+    if key in _cache:
+        _cache.move_to_end(key)
+        return _cache[key]
+    out = None
+    if use == "sarvam":
+        try:
+            out = _sarvam(line)
+        except (httpx.HTTPError, ValueError, KeyError):
+            if not piper_available():
+                raise
+    if out is None:
+        out = _synthesize(line)
+        key = ("piper", "", line)
+    _cache[key] = out
     if len(_cache) > CACHE_SIZE:
         _cache.popitem(last=False)
     return out

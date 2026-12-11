@@ -166,7 +166,7 @@ class ItemIn(BaseModel):
 def config():
     return {
         "server_stt": stt.stt_available(),
-        "server_tts": tts.available(),  # local Piper voice; otherwise the browser speaks
+        "server_tts": tts.available(),  # Sarvam "ritu" (key set) or local Piper; otherwise the browser speaks
         "demo": os.getenv("BKO_DEMO") == "1",
         "today": __import__("app.parser", fromlist=["today"]).today().isoformat(),
         "stt_message": None if stt.stt_available() else "Speech key not set (SARVAM_API_KEY). Live mic uses the browser; uploads are off.",
@@ -1207,8 +1207,8 @@ class SpeakIn(BaseModel):
 
 @app.post("/api/speak")
 async def speak(body: SpeakIn):
-    """One line the app says, in the local Hindi voice (Piper). 503 when the
-    voice is not installed: the browser then uses its own voice."""
+    """One line the app says, in the owner's chosen voice (Sarvam "ritu") or the local
+    Piper voice. 503 when neither is there: the browser then uses its own voice."""
     if not tts.available():
         return JSONResponse({"error": "voice_not_installed"}, status_code=503)
     if not tts.clean(body.text):

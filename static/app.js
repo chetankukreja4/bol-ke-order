@@ -28,16 +28,46 @@ async function api(path, opts = {}, tries = 3) {
     }
   }
 }
-// Optional shop PIN (BKO_PIN on the server): asked once, then kept as a cookie.
-let pinTries = 0;
-async function askPin() {
-  if (pinTries++ > 3) return false;
-  const pin = window.prompt('Shop PIN daalein');
-  if (!pin) return false;
-  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
-  if (r.ok) { pinTries = 0; return true; }
-  toast('PIN galat hai');
-  return askPin();
+// Optional shop PIN (BKO_PIN on the server): asked once, then kept as a cookie for 90 days.
+// A full-page gate that only a right PIN opens (a window.prompt closed on any tap outside
+// it, and the app showed without the PIN). Every call that meets the PIN waits for the
+// same gate; it resolves true once the server took the PIN.
+let pinWait = null;
+function askPin() {
+  if (pinWait) return pinWait;
+  pinWait = new Promise((resolve) => {
+    const gate = $('pinGate'), form = $('pinForm'), input = $('pinInput'), msg = $('pinMsg'), go = $('pinGo');
+    document.body.classList.add('locked');
+    gate.classList.remove('hidden');
+    msg.textContent = '';
+    input.value = '';
+    setTimeout(() => input.focus(), 50);
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const pin = input.value.trim();
+      if (!pin) { msg.textContent = 'PIN daalein'; return; }
+      go.disabled = true;
+      try {
+        const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+        if (r.ok) {
+          gate.classList.add('hidden');
+          document.body.classList.remove('locked');
+          pinWait = null;
+          resolve(true);
+          return;
+        }
+        const d = await r.json().catch(() => ({}));
+        msg.textContent = d.detail || 'PIN galat hai';
+        input.value = '';
+        input.focus();
+      } catch (_) {
+        msg.textContent = 'Network nahi hai, dobara try karein';
+      } finally {
+        go.disabled = false;
+      }
+    };
+  });
+  return pinWait;
 }
 const post = (p, body) => api(p,{ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 

@@ -15,7 +15,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=26">
+<link rel="stylesheet" href="/static/style.css?v=27">
 </head>
 <body>
 <header class="top no-print">
@@ -388,7 +388,18 @@
   <div id="teachList" class="list teach-list"></div>
 </dialog>
 
+<!-- Shop PIN (BKO_PIN on the server). A full-page gate, not a browser prompt: a prompt
+     closes on any tap outside it and the app shell showed without the PIN. -->
+<div id="pinGate" class="pin-gate hidden" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <form id="pinForm" class="pin-card" autocomplete="off">
+    <h2 id="pinTitle">Shop PIN daalein</h2>
+    <p class="fine">Ye app dukaan ke PIN se khulta hai.</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Shop PIN" required>
+    <button id="pinGo" class="btn" type="submit">Kholo</button>
+    <p id="pinMsg" class="pin-msg" role="alert"></p>
+  </form>
+</div>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=37"></script>
+<script src="/static/app.js?v=38"></script>
 </body>
 </html>

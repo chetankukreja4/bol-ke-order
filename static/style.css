@@ -485,3 +485,5 @@ body:has(#screen-confirm.active) .toast { bottom: calc(140px + env(safe-area-ins
   border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .pin-msg { min-height: 1.4em; margin: 0; color: #c0392b; font-weight: 600; }
 body.locked > header, body.locked > nav, body.locked > main { visibility: hidden; }
+
+#cfSay { cursor: pointer; }

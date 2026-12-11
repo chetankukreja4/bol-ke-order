@@ -88,6 +88,30 @@ if ('speechSynthesis' in window) {
 }
 // The app's voice: the server's local Hindi voice (Piper) when installed,
 // else the browser's own voice. Either way speak() resolves when it is done.
+//
+// Android Chrome/Edge (11 Dec): the Piper audio came back (200) but did not play, and the
+// phone's default voice spoke instead. A new Audio() started after the fetch counts as
+// autoplay and can be blocked. So one audio element is kept and unlocked on the first tap
+// (a tiny silent clip); later plays on it are allowed. If it still cannot play, the
+// reason is shown once, so it can be fixed rather than guessed.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+const voiceEl = new Audio();
+voiceEl.preload = 'auto';
+let voiceUnlocked = false;
+function unlockVoice() {
+  if (voiceUnlocked) return;
+  voiceUnlocked = true;
+  voiceEl.src = SILENT_WAV;
+  voiceEl.play().then(() => voiceEl.pause()).catch(() => { voiceUnlocked = false; });
+}
+['pointerdown', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, unlockVoice, { capture: true, passive: true }));
+let voiceIssueShown = false;
+function voiceIssue(why) {
+  state.voiceIssue = why;
+  if (voiceIssueShown) return;
+  voiceIssueShown = true;
+  toast(`App ki Hindi awaaz nahi baj payi (${why}). Screen pe ek baar tap karein; tab tak phone ki awaaz bolegi.`, 6000);
+}
 let currentAudio = null;
 function stopSpeaking() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -102,29 +126,46 @@ async function speak(text) {
       if (r.ok) {
         const url = URL.createObjectURL(await r.blob());
         const played = await new Promise((resolve) => {
-          const a = new Audio(url);
+          const a = voiceEl;
           currentAudio = a;
           let done = false;
-          const finish = (ok) => { if (done) return; done = true; URL.revokeObjectURL(url); if (currentAudio === a) currentAudio = null; resolve(ok); };
+          const finish = (ok, why) => {
+            if (done) return; done = true;
+            a.onended = null; a.onerror = null;
+            URL.revokeObjectURL(url);
+            if (currentAudio === a) currentAudio = null;
+            if (!ok && why) voiceIssue(why);
+            resolve(ok);
+          };
           a.onended = () => finish(true);
-          a.onerror = () => finish(false);
+          a.onerror = () => finish(false, 'audio error');
           setTimeout(() => finish(true), 30000); // never hang
-          a.play().catch(() => finish(false)); // e.g. the phone blocked autoplay
+          a.src = url;
+          a.play().catch((e) => finish(false, e && e.name ? e.name : 'blocked')); // e.g. NotAllowedError: autoplay
         });
         if (played) return;
+      } else if (r.status !== 401) {
+        voiceIssue(`server ${r.status}`);
       }
     } catch (_) { /* network: fall back to the browser voice */ }
   }
   return browserSpeak(text);
 }
-function browserSpeak(text) {
+// The browser's own voice, in Hindi when the phone has one. Android loads its voice list
+// late, so wait a moment for it rather than speak in the default voice.
+async function browserSpeak(text) {
+  if (!text || !('speechSynthesis' in window)) return;
+  if (!voices.length) {
+    await new Promise((r) => { const t = setTimeout(r, 1000); speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(t); r(); }, { once: true }); });
+    voices = speechSynthesis.getVoices();
+  }
   return new Promise((resolve) => {
-    if (!text || !('speechSynthesis' in window)) return resolve();
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const v = voices.find((x) => x.lang === 'hi-IN') || voices.find((x) => x.lang === 'en-IN');
+    const v = voices.find((x) => x.lang === 'hi-IN' || x.lang === 'hi_IN') || voices.find((x) => /^hi/i.test(x.lang))
+      || voices.find((x) => x.lang === 'en-IN' || x.lang === 'en_IN');
     if (v) u.voice = v;
-    u.lang = v ? v.lang : 'hi-IN';
+    u.lang = v ? v.lang.replace('_', '-') : 'hi-IN';
     u.rate = 1.02;
     u.onend = resolve; u.onerror = resolve;
     speechSynthesis.speak(u);
@@ -503,6 +544,8 @@ function renderConfirm(speakIt) {
     <small>Party se poochh lo: "aur ye bhi chahiye?" Chahiye to bol kar jodo.</small>` : '';
   $('cfUsual').classList.toggle('hidden', !usual.length);
   $('cfSay').textContent = `🔊 ${d.say}`;
+  $('cfSay').title = 'Tap karke dobara sunein';
+  $('cfSay').onclick = () => speak(d.say); // a tap: the phone always lets this play
   $('cfConfirm').disabled = !d.ready;
   // say why Confirm is greyed out, right where the person looks for it
   const why = !d.lines.length ? 'Order mein koi item nahi hai' : (q ? 'Pehle upar ke sawaal ka jawab do' : '');

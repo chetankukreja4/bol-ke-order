@@ -1225,6 +1225,13 @@ def health():
     return {"ok": True}
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Browsers ask for /favicon.ico on their own; it was a 404 in the console (QA report, 12 Dec)."""
+    return FileResponse(os.path.join(STATIC, "favicon.svg"), media_type="image/svg+xml",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/")
 def index():
     return FileResponse(os.path.join(STATIC, "index.html"))

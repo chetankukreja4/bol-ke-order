@@ -113,18 +113,29 @@ function voiceIssue(why) {
   toast(`App ki Hindi awaaz nahi baj payi (${why}). Screen pe ek baar tap karein; tab tak phone ki awaaz bolegi.`, 6000);
 }
 let currentAudio = null;
+// Every stop moves this on. A line still being fetched from the server when the person left the
+// page (or locked the phone) sees it changed and stays quiet: the QA report (12 Dec) heard the app
+// talk minutes later, on another tab.
+let speakGen = 0;
 function stopSpeaking() {
+  speakGen++;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (currentAudio) { const a = currentAudio; currentAudio = null; a.pause(); a.dispatchEvent(new Event('ended')); }
 }
+// Resolves false when the line was stopped before it finished (so nothing should follow it).
 async function speak(text) {
   if (!text) return;
   stopSpeaking();
+  const gen = speakGen;
+  if (document.hidden) return false; // the phone is locked or another app is in front
   if (state.cfg?.server_tts) {
     try {
       const r = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (gen !== speakGen) return false; // stopped while the voice was on its way
       if (r.ok) {
-        const url = URL.createObjectURL(await r.blob());
+        const blob = await r.blob();
+        if (gen !== speakGen) return false;
+        const url = URL.createObjectURL(blob);
         const played = await new Promise((resolve) => {
           const a = voiceEl;
           currentAudio = a;
@@ -143,22 +154,26 @@ async function speak(text) {
           a.src = url;
           a.play().catch((e) => finish(false, e && e.name ? e.name : 'blocked')); // e.g. NotAllowedError: autoplay
         });
-        if (played) return;
+        if (played) return gen === speakGen;
+        if (gen !== speakGen) return false;
       } else if (r.status !== 401) {
         voiceIssue(`server ${r.status}`);
       }
     } catch (_) { /* network: fall back to the browser voice */ }
   }
-  return browserSpeak(text);
+  if (gen !== speakGen) return false;
+  await browserSpeak(text, gen);
+  return gen === speakGen;
 }
 // The browser's own voice, in Hindi when the phone has one. Android loads its voice list
 // late, so wait a moment for it rather than speak in the default voice.
-async function browserSpeak(text) {
+async function browserSpeak(text, gen = speakGen) {
   if (!text || !('speechSynthesis' in window)) return;
   if (!voices.length) {
     await new Promise((r) => { const t = setTimeout(r, 1000); speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(t); r(); }, { once: true }); });
     voices = speechSynthesis.getVoices();
   }
+  if (gen !== speakGen) return;
   return new Promise((resolve) => {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -203,10 +218,9 @@ function startCapture({ onInterim, onAutoStop }) {
     clearTimeout(silenceTimer);
     silenceTimer = setTimeout(async () => {
       if (ctl.stopping) return;
-      if (!ctl.prompted) { // prompt once, gently
-        ctl.prompted = true;
+      if (!ctl.prompted) { // prompt once, gently, on screen only: a spoken prompt nobody asked for
+        ctl.prompted = true; // (a scroll that touched the mic) was heard as the app talking by itself
         onInterim && onInterim('… Boliye, main sun raha hoon.');
-        await speak('Boliye, main sun raha hoon.');
         resetSilence();
       } else if (ctl.autoStop) onAutoStop && onAutoStop();
     }, SILENCE_MS);
@@ -241,6 +255,7 @@ function startCapture({ onInterim, onAutoStop }) {
           onAutoStop && onAutoStop();
         }
       }, 100);
+      ctl.meter = true;
     } catch (_) { /* no level meter: hold-to-speak and the 8 s timeout still work */ }
   };
 
@@ -250,6 +265,7 @@ function startCapture({ onInterim, onAutoStop }) {
     ctl.recorderReady = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     }).then((s) => {
+      if (ctl.stopping) { s.getTracks().forEach((t) => t.stop()); return; } // cancelled while the mic opened
       stream = s; recorder = new MediaRecorder(s);
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.start();
@@ -328,6 +344,8 @@ function startCapture({ onInterim, onAutoStop }) {
 //    back): stops by itself after a short pause once something was said.
 const LOCK_SLIDE_PX = 60;
 const LOCK_MAX_MS = 5 * 60 * 1000;
+const STOP_GUARD_MS = 700; // a second touch this soon after starting is a slip, not "stop"
+const mics = []; // every mic button, so leaving a page or locking the phone can switch them off
 function bindMic(btn, { onInterim, onResult }) {
   let ctl = null, t0 = 0, mode = null, y0 = 0, pid = null, capTimer = null;
   const hint = btn.querySelector('.mic-hint');
@@ -355,12 +373,32 @@ function bindMic(btn, { onInterim, onResult }) {
     clearTimeout(capTimer);
     btn.classList.remove('listening', 'locked');
     setHint(hintText);
-    onResult(await c.stop());
+    const res = await c.stop();
+    // Nothing was said (a touch while scrolling, a lock left on): end quietly. Before, this showed
+    // "Awaaz saaf nahi aayi" and said it out loud, minutes later on the 5-minute cap.
+    if (!res.text && !c.heard && (c.meter || c.engine === 'browser')) {
+      if (onInterim) onInterim('');
+      return;
+    }
+    onResult(res);
+  }
+  // Switch the mic off and throw the recording away (left the page, phone locked).
+  async function cancel() {
+    if (!ctl) return;
+    const c = ctl; ctl = null; mode = null; pid = null;
+    clearTimeout(capTimer);
+    btn.classList.remove('listening', 'locked');
+    setHint(hintText);
+    if (onInterim) onInterim('');
+    try { await c.stop(); } catch (_) {}
   }
   btn.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return; // right/middle mouse button: ignore
     e.preventDefault();
-    if (ctl) { if (mode !== 'hold') finish(); return; } // second tap ends lock / auto
+    if (ctl) { // second tap ends lock / auto; a slip of the finger right after starting does not
+      if (mode !== 'hold' && Date.now() - t0 > STOP_GUARD_MS) finish();
+      return;
+    }
     pid = e.pointerId; t0 = Date.now(); y0 = e.clientY;
     try { btn.setPointerCapture(e.pointerId); } catch (_) {} // release still arrives if the finger/mouse drifts off
     begin('hold');
@@ -376,7 +414,12 @@ function bindMic(btn, { onInterim, onResult }) {
   btn.addEventListener('pointerup', up);
   // pointercancel / lost capture: the system took the pointer away (call, scroll,
   // window switch). Keep recording as locked rather than cutting the order short.
-  const lost = (e) => { if (ctl && mode === 'hold' && e.pointerId === pid) setMode('lock'); };
+  // A scroll that began on the mic also ends here, at once and with nothing said: that was never
+  // meant as an order, so the mic goes off quietly instead of staying locked on (QA report, 12 Dec).
+  const lost = (e) => {
+    if (!ctl || mode !== 'hold' || e.pointerId !== pid) return;
+    if (Date.now() - t0 < STOP_GUARD_MS && !ctl.heard) cancel(); else setMode('lock');
+  };
   btn.addEventListener('pointercancel', lost);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
   // keyboard (laptop at the counter): Enter or Space starts recording locked on, the same key stops it
@@ -385,13 +428,24 @@ function bindMic(btn, { onInterim, onResult }) {
     e.preventDefault();
     if (ctl) finish(); else begin('lock');
   });
-  return { listen: () => { if (!ctl) begin('auto'); }, busy: () => !!ctl, stop: finish };
+  const mic = { btn, listen: () => { if (!ctl) { t0 = Date.now(); begin('auto'); } }, busy: () => !!ctl, stop: finish, cancel };
+  mics.push(mic);
+  return mic;
 }
+// Leaving the page or locking the phone: stop talking and switch every mic off, so nothing plays
+// or records behind the person's back.
+function quietAll() {
+  stopSpeaking();
+  mics.forEach((m) => m.cancel());
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) quietAll(); });
 
 // ------------------------------------------------------------------ screens
 // Pages: Order (with its flow screens), Orders, Dispatch, Items. One per tab.
 const TABS = ['order', 'orders', 'dispatch', 'items', 'reports', 'pilot'];
 function show(name) {
+  stopSpeaking(); // a line meant for the page being left is not said on the next one
+  mics.forEach((m) => { if (m.busy() && !m.btn.closest(`#screen-${name}`)) m.cancel(); });
   let tab = 'order';
   document.querySelectorAll('.screen').forEach((sc) => {
     const on = sc.id === `screen-${name}`;
@@ -550,7 +604,8 @@ function renderConfirm(speakIt) {
   // say why Confirm is greyed out, right where the person looks for it
   const why = !d.lines.length ? 'Order mein koi item nahi hai' : (q ? 'Pehle upar ke sawaal ka jawab do' : '');
   $('cfWhy').textContent = why; $('cfWhy').classList.toggle('hidden', !why);
-  if (speakIt) speak(d.say).then(() => { if (micAvailable() && $('screen-confirm').classList.contains('active')) answerMic.listen(); });
+  // listen for the answer only when the line was said to the end on this page (not stopped, not hidden)
+  if (speakIt) speak(d.say).then((ok) => { if (ok !== false && !document.hidden && micAvailable() && $('screen-confirm').classList.contains('active')) answerMic.listen(); });
 }
 
 async function sendAnswer(text) {

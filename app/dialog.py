@@ -48,7 +48,45 @@ def make_line(raw):
         "heard_unit": bool(raw["unit"]),
         "note": raw.get("note"),  # "agar sasta rate ..." -- shown on the line, never decided for the shop
     }
+    left_out = raw.get("not_codes") or []
+    if m["status"] == "choose" and left_out:  # "sabun dena, Lux mat dena": Lux is not a choice
+        line["options"] = [o for o in m["options"] if o["code"] not in left_out]
+        line["from_group"] = True
+        if len(line["options"]) == 1:  # "tel chahiye, refined nahi": only mustard is left
+            line["item"], line["match"], line["options"] = item_option(line["options"][0]["code"]), "ok", []
+            line["unit"] = line["unit"] or line["item"]["unit"]
+    elif m["status"] == "choose":
+        line["from_group"] = True
     return _refresh_line(line)
+
+
+def settle_generics(lines):
+    """'Do carton sabun, ek Lux aur ek Lifebuoy' / 'powder chahiye, Surf nahi Tide': the generic
+    line is the brands said right after it, not a line of its own (QA report, 12 Dec)."""
+    out = list(lines)
+    for ln in list(out):
+        if not ln.get("from_group") or not ln.get("group") or ln not in out:
+            continue
+        k = out.index(ln)
+        follow = []
+        for nx in out[k + 1:]:
+            if nx.get("from_group") or not nx["item"] or nx["match"] != "ok" or nx["item"].get("code") not in ITEMS_BY_CODE \
+                    or ITEMS_BY_CODE[nx["item"]["code"]].get("group") != ln["group"]:
+                break
+            follow.append(nx)
+        if not follow:
+            continue
+        out.remove(ln)
+        if len(follow) == 1 and follow[0]["qty"] is None and not follow[0]["qty_alts"]:
+            follow[0]["qty"], follow[0]["qty_alts"] = ln["qty"], list(ln["qty_alts"])
+            if ln["heard_unit"] and not follow[0]["heard_unit"]:
+                follow[0]["unit"], follow[0]["heard_unit"] = ln["unit"], True
+            _refresh_line(follow[0])
+        elif ln["heard_unit"]:
+            for f in follow:
+                if not f["heard_unit"]:
+                    f["unit"], f["heard_unit"] = ln["unit"], True
+    return out
 
 
 def _too_big(line):
@@ -86,7 +124,7 @@ def build_draft(transcript: str, call: bool = False):
         "party": {"status": data["party"]["status"], "party": data["party"]["party"],
                   "options": data["party"]["options"]},
         "delivery": data["delivery"],
-        "lines": _merge_repeats([make_line(r) for r in data["lines"]], merged := []),
+        "lines": _merge_repeats(settle_generics([make_line(r) for r in data["lines"]]), merged := []),
         "notice": None,
         "warning": TWO_PARTIES if data.get("two_parties") else None,
     }
@@ -216,7 +254,12 @@ def _apply_correction(d, text):
     return d, False
 
 
-_REMOVE_WORDS = {norm(w) for w in ["hata", "hatao", "hatado", "hatana", "remove", "delete", "cancel", "kainsal"]}
+_REMOVE_WORDS = {norm(w) for w in ["hata", "hatao", "hatado", "hatana", "remove", "delete", "cancel", "kainsal",
+                                    "hatakar", "hatake", "hataiye"]}
+# "X hatao aur Y add karo", "sabun hata kar Dettol laga do": Y takes X's place (QA report, 12 Dec)
+_PUT_WORDS = {norm(w) for w in ["add", "laga", "lagao", "lagado", "jod", "jodo", "dalo", "daalo", "rakho", "likho",
+                                "karo", "kar", "ke", "karke", "do", "dena", "dijiye", "aur", "uski", "jagah", "phir",
+                                "fir", "usko", "use", "unko", "wala", "vala"]}
 _REMOVE_PHRASES = [norm(p).split() for p in ["nahi chahiye", "nahin chahiye", "mat bhejo", "mat bhejna", "mat dena",
                                               "nikal do", "nikaal do", "kat do", "kaat do"]]
 _SWAP_PHRASES = [(norm(p).split(), False) for p in ["ki jagah", "ke jagah", "ki jageh", "ke badle", "ki badle",
@@ -236,6 +279,87 @@ def _find(toks, phrase):
     return next((i for i in range(len(toks) - len(phrase) + 1) if toks[i:i + len(phrase)] == phrase), None)
 
 
+def _line_said(d, words):
+    """The order's line that these words name: by item, or by its kind when only one line
+    is of that kind ("jo sabun add kiya tha" = the one soap line)."""
+    from .parser import _clean_item
+    words = _clean_item(words)
+    if not words:
+        return None
+    m = match_item(" ".join(words))
+    if m["status"] == "ok":
+        hits = [ln for ln in d["lines"] if ln["item"] and ln["item"]["code"] == m["item"]["code"]]
+    elif m["status"] == "choose" and m["group"]:
+        hits = [ln for ln in d["lines"] if ln["item"] and ITEMS_BY_CODE.get(ln["item"]["code"], {}).get("group") == m["group"]]
+    else:
+        return None
+    return hits[0] if len(hits) == 1 else None
+
+
+def _swap_line(ln, code):
+    ln["item"], ln["match"], ln["options"] = item_option(code), "ok", []
+    ln["group"] = ITEMS_BY_CODE[code].get("group")
+    if not ln.get("heard_unit"):
+        ln["unit"] = ITEMS_BY_CODE[code]["unit"]
+    _refresh_line(ln)
+
+
+def _replace_said(d, toks, text):
+    """'Fortune tel hatao aur sarson ka tel add karo', 'jo sabun add kiya tha usko hata kar Dettol
+    laga do': the old line becomes the new item, keeping its quantity unless a new one is said."""
+    r = next((n for n, t in enumerate(toks) if t in _REMOVE_WORDS), None)
+    if not r:
+        return False
+    new = [t for t in toks[r + 1:] if t not in _PUT_WORDS]
+    if not new:
+        return False
+    line = _line_said(d, toks[:r])
+    code = _code_of(new)
+    if not line or not code or code == line["item"]["code"]:
+        return False
+    _swap_line(line, code)
+    said = extract_rules(" ".join(toks[r + 1:]))["lines"]
+    if len(said) == 1 and said[0]["qty_values"]:
+        _set_qty(line, said[0]["qty_values"])
+        if said[0]["unit"]:
+            line["unit"] = said[0]["unit"]
+    d["last_line_id"] = line["id"]
+    return True
+
+
+def _remove_said(d, toks, text):
+    """'Surf hata do', 'Lux nahi chahiye', 'ek carton Parle-G hata do', 'ek litre ghee nahi chahiye,
+    cancel kar do'. A quantity less than the line's, in its unit, takes that much off; otherwise
+    the line goes."""
+    rest, hit = list(toks), False
+    for phrase in _REMOVE_PHRASES:
+        k = _find(rest, phrase)
+        if k is not None:
+            del rest[k:k + len(phrase)]
+            hit = True
+    if any(t in _REMOVE_WORDS for t in rest):
+        rest, hit = [t for t in rest if t not in _REMOVE_WORDS], True
+    if not hit:
+        return False
+    said = extract_rules(" ".join(rest))["lines"]
+    words = [t for t in rest if t not in ("do", "karo", "kar", "dijiye", "dena", "wala", "vala")]
+    line = _line_said(d, said[0]["item_text"].split()) if len(said) == 1 and said[0]["item_text"] else None
+    if line is None and not quantities_in(text):
+        code = _code_of(words)
+        line = next((ln for ln in d["lines"] if ln["item"] and ln["item"]["code"] == code), None) if code else None
+    if line is None:
+        return False
+    q = said[0]["qty_values"] if len(said) == 1 else []
+    unit = said[0]["unit"] if len(said) == 1 else None
+    if len(q) == 1 and line["qty"] is not None and unit in (None, line["unit"]) and q[0] < float(line["qty"]):
+        left = float(line["qty"]) - q[0]
+        _set_qty(line, [int(left) if left.is_integer() else left])
+        d["last_line_id"] = line["id"]
+        return True
+    d["lines"] = [ln for ln in d["lines"] if ln is not line]
+    return True
+
+
 def _edit_by_name(d, text):
     """Hinglish edits that name the item: "Lux ki jagah Dettol", "Surf hata do",
     "Surf 8 kar do" / "sorry, 12 carton Lux". Returns True if the draft changed."""
@@ -249,29 +373,15 @@ def _edit_by_name(d, text):
         if reverse:
             old, new = new, old
         a, b = _code_of(old), _code_of(new)
-        if a in in_draft and b and b != a and not quantities_in(text):
+        # "Do Tide nahi, Surf Excel chahiye": the "do" is the old line's, not a new quantity
+        if a in in_draft and b and b != a and not quantities_in(" ".join(new)):
             for ln in d["lines"]:
                 if ln["item"] and ln["item"]["code"] == a:
-                    ln["item"], ln["match"], ln["options"] = item_option(b), "ok", []
-                    ln["group"] = ITEMS_BY_CODE[b].get("group")
-                    if not ln.get("heard_unit"):
-                        ln["unit"] = ITEMS_BY_CODE[b]["unit"]
-                    _refresh_line(ln)
+                    _swap_line(ln, b)
                     d["last_line_id"] = ln["id"]
             return True
-    rest, hit = list(toks), False
-    for phrase in _REMOVE_PHRASES:
-        k = _find(rest, phrase)
-        if k is not None:
-            del rest[k:k + len(phrase)]
-            hit = True
-    if any(t in _REMOVE_WORDS for t in rest):
-        rest, hit = [t for t in rest if t not in _REMOVE_WORDS], True
-    if hit and not quantities_in(text):
-        code = _code_of([t for t in rest if t not in ("do", "karo", "kar", "dijiye", "dena", "wala", "vala")])
-        if code in in_draft:
-            d["lines"] = [ln for ln in d["lines"] if not (ln["item"] and ln["item"]["code"] == code)]
-            return True
+    if _replace_said(d, toks, text) or _remove_said(d, toks, text):
+        return True
     if _ADD_WORDS & set(toks):
         return False
     said = extract_rules(text)["lines"]
@@ -294,19 +404,101 @@ def _count(d, key):
         d["stats"][key] = d["stats"].get(key, 0) + 1
 
 
+_READBACK_RE = re.compile(r"\b(pura|poora|pure|poore|sara|saara|puri|poori|sabhi)\s+(order|list|maal|saman|samaan)\b"
+                         r"|\b(repeat|dohrao|dohraao|sunao|sunaiye|padho|padh ke)\b"
+                         r"|\bkya\s+kya\b|\bphir\s+se\s+(batao|bolo)\b|\bdobara\s+(batao|bolo)\b")
+
+
+def asks_readback(text):
+    """'Pura order repeat karke batao', 'kya kya hai', 'order sunao': read the whole order out."""
+    return bool(_READBACK_RE.search(norm(text)))
+
+
+def _tail(d):
+    return d["question"]["text"] if d["question"] else "Sahi hai? Haan pakka bolein."
+
+
+def _qty_words(ln):
+    q = _fmt_qty(ln["qty"]) if ln["qty"] is not None else " ya ".join(map(_fmt_qty, ln["qty_alts"]))
+    return f"{q} {ln['unit'] or ''}".strip() if q else ""
+
+
+def _line_name(ln):
+    return _short(ln["item"]["name"]) if ln["item"] else (group_label(ln["group"]) if ln["group"] else ln["item_text"] or "item")
+
+
+def _snapshot(d):
+    return {"lines": [dict(ln) for ln in d["lines"]], "party": (d["party"].get("party") or {}).get("code"),
+            "delivery": (d.get("delivery") or {}).get("date")}
+
+
+def change_note(before, d):
+    """Only what this answer changed: "Lux Soap ab 3 carton.", "Fortune Refined Oil hata diya.",
+    "Jod diya: 5 kg Sugar." The whole order is read out only when asked (QA report, 12 Dec:
+    reading every line after every answer was too much)."""
+    old = {ln["id"]: ln for ln in before["lines"]}
+    now = {ln["id"]: ln for ln in d["lines"]}
+    parts, added = [], []
+    gone = [_line_name(ln) for i, ln in old.items() if i not in now]
+    if gone:
+        parts.append(f"{', '.join(gone)} hata diya.")
+    for i, ln in now.items():
+        was = old.get(i)
+        if was is None:
+            q = _qty_words(ln)
+            added.append(f"{q + ' ' if q else ''}{_line_name(ln)}")
+            continue
+        same_item = (was["item"] or {}).get("code") == (ln["item"] or {}).get("code")
+        if not same_item and was["item"] and ln["item"]:
+            parts.append(f"{_line_name(was)} ki jagah {_line_name(ln)}, {_qty_words(ln)}.")
+        elif not same_item and ln["item"]:  # a brand picked for "sabun": "Lux Soap, 10 carton."
+            q = _qty_words(ln)
+            parts.append(f"{_line_name(ln)}{', ' + q if q else ''}.")
+        elif not same_item or (was["qty"], was["qty_alts"], was["unit"]) != (ln["qty"], ln["qty_alts"], ln["unit"]):
+            q = _qty_words(ln)
+            parts.append(f"{_line_name(ln)}{' ab ' + q if q else ''}.")
+    if added:
+        parts.append(f"Jod diya: {', '.join(added)}.")
+    party = (d["party"].get("party") or {})
+    if party.get("code") and party.get("code") != before["party"]:
+        parts.append(f"Party {party['name']}.")
+    if d.get("delivery") and d["delivery"].get("date") != before["delivery"]:
+        parts.append(f"Delivery {d['delivery']['label']}.")
+    return " ".join(parts)
+
+
 def answer(d, text: str):
     """Apply one spoken answer to the draft. Returns (draft, action).
 
     action: "confirm" (save now), "updated", or "repeat" (didn't understand).
+    The draft's "say" tells only what changed, then the next question.
     """
+    before = _snapshot(d)
+    d, action = _answer(d, text)
+    if action == "updated" and d.get("notice") != "unclear" and not d["say"].startswith("Saari lines"):
+        note = change_note(before, d)
+        warn = d.get("warning") if d["party"]["status"] != "ok" else None
+        d["say"] = " ".join(x for x in [warn, note or "Theek hai.", _tail(d)] if x)
+    return d, action
+
+
+def _answer(d, text: str):
     text = readable(text or "").strip()
     d["notice"] = None
     if not text:
         d["say"] = "Awaaz saaf nahi aayi, dobara bolein."
         return d, "repeat"
-    if is_leave_it(text):  # "nahi, rehne do": change nothing
+    if asks_readback(text) and not extract_rules(text)["lines"]:  # "pura order repeat karke batao"
         finish(d)
-        d["say"] = f"Theek hai, kuch nahi badla. {d['say']}"
+        return d, "repeat"
+    if is_leave_it(text):  # "nahi, rehne do": change nothing
+        if _remove_said(d, norm(text).split(), text):  # "ek litre ghee nahi chahiye, cancel kar do"
+            _count(d, "corrections")
+            if not d["lines"]:
+                d["say"] = "Saari lines hat gayi. Order dobara bolein."
+            return finish(d), "updated"
+        finish(d)
+        d["say"] = f"Theek hai, kuch nahi badla. {_tail(d)}"
         return d, "repeat"
     if is_confirm(text) and not is_correction(text):
         finish(d)
@@ -340,6 +532,8 @@ def answer(d, text: str):
             m = match_item(text)
             if m["status"] == "ok":
                 pick = m["item"]
+                if line and line.get("group") and ITEMS_BY_CODE.get(pick["code"], {}).get("group") != line["group"]:
+                    pick = None  # "Kaun sa soap?" answered "do kilo moong dal": a new line, the soap stays asked
         if pick and pick["code"] not in ITEMS_BY_CODE:  # the item list changed while this order was open
             pick = None
         if pick and line:
@@ -356,6 +550,11 @@ def answer(d, text: str):
     elif q and q["type"] == "qty":
         nums = numbers_in(text)
         line = _line(d, q["line_id"])
+        other = [r for r in extract_rules(text)["lines"] if r["item_text"]
+                 and match_item(r["item_text"])["status"] in ("ok", "choose")
+                 and (match_item(r["item_text"]).get("item") or {}).get("code") != ((line or {}).get("item") or {}).get("code")]
+        if other:  # "Lux kitna?" answered "do kilo moong dal": a new line, never 2 Lux
+            nums = []
         if nums and line:
             _set_qty(line, nums if len(set(nums)) > 1 else [nums[0]])
             d["last_line_id"] = line["id"]
@@ -380,9 +579,17 @@ def answer(d, text: str):
     # extra items said in the answer ("aur 5 bori cheeni") are added as new lines
     if not handled:
         extra = extract_rules(text)
-        if extra["lines"]:
-            d["lines"].extend(make_line(r) for r in extra["lines"])
+        new = settle_generics([make_line(r) for r in extra["lines"]])
+        have = {ln["item"]["code"] for ln in d["lines"] if ln["item"]}
+        known = [ln for ln in new if ln["item"] and ln["item"]["code"] in have and ln["qty"] is None and not ln["qty_alts"]]
+        new = [ln for ln in new if ln not in known]  # "Fortune" again, no quantity: already in the order
+        if new:
+            d["lines"].extend(new)
             handled = True
+        elif known and not extra["delivery"]:
+            finish(d)
+            d["say"] = f"{_line_name(known[0])} pehle se order mein hai. {_tail(d)}"
+            return d, "repeat"
         past = bool(d["delivery"]) and str(d["delivery"].get("date", "")) < today().isoformat()
         if extra["delivery"] and (not d["delivery"] or past):  # a passed date (order waited offline) can be said again
             d["delivery"], handled = extra["delivery"], True

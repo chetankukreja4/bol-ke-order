@@ -360,6 +360,31 @@ def _remove_said(d, toks, text):
     return True
 
 
+_MORE = {norm(w) for w in ["badha", "badhao", "badhado", "badhaa", "badhaiye", "increase", "plus"]}
+_LESS = {norm(w) for w in ["kam", "ghata", "ghatao", "ghatado", "ghataiye", "less", "minus"]}
+
+
+def _more_or_less(d, toks):
+    """'Lux 2 carton kam kar do', 'Tide 2 carton badha do', 'Lux 5 carton aur badha do': that line
+    goes down or up by that much (a quantity and an item in the order must both be said)."""
+    up, down = bool(_MORE & set(toks)), bool(_LESS & set(toks))
+    if up == down:
+        return False
+    said = extract_rules(" ".join(t for t in toks if t not in _MORE | _LESS))["lines"]
+    if len(said) != 1 or len(said[0]["qty_values"]) != 1 or not said[0]["item_text"]:
+        return False
+    line = _line_said(d, said[0]["item_text"].split())
+    if line is None or line["qty"] is None or said[0]["unit"] not in (None, line["unit"]):
+        return False
+    new = float(line["qty"]) + (said[0]["qty_values"][0] if up else -said[0]["qty_values"][0])
+    if new <= 0:
+        d["lines"] = [ln for ln in d["lines"] if ln is not line]
+    else:
+        _set_qty(line, [int(new) if new.is_integer() else new])
+        d["last_line_id"] = line["id"]
+    return True
+
+
 def _edit_by_name(d, text):
     """Hinglish edits that name the item: "Lux ki jagah Dettol", "Surf hata do",
     "Surf 8 kar do" / "sorry, 12 carton Lux". Returns True if the draft changed."""
@@ -380,7 +405,7 @@ def _edit_by_name(d, text):
                     _swap_line(ln, b)
                     d["last_line_id"] = ln["id"]
             return True
-    if _replace_said(d, toks, text) or _remove_said(d, toks, text):
+    if _more_or_less(d, toks) or _replace_said(d, toks, text) or _remove_said(d, toks, text):
         return True
     if _ADD_WORDS & set(toks):
         return False
@@ -511,6 +536,19 @@ def _answer(d, text: str):
         if not d["lines"]:
             d["say"] = "Saari lines hat gayi. Order dobara bolein."
         return finish(d), "updated"
+    toks = norm(text).split()
+    said_lines = extract_rules(text)["lines"]
+    when = parse_date(text)
+    if when and not said_lines and ("delivery" in toks or len(toks) <= 4) and when != d.get("delivery"):
+        d["delivery"] = when  # "delivery aaj kar do", "parso subah"
+        _count(d, "corrections")
+        return finish(d), "updated"
+    if not said_lines and not when and len(toks) <= 6 and not (d.get("question") or {}).get("type") in ("party", "item"):
+        res, _ = find_party(text)  # "party Gupta hai", "Gupta ji ka order hai"
+        if res["status"] == "ok" and res["party"]["code"] != (d["party"].get("party") or {}).get("code"):
+            d["party"] = {"status": "ok", "party": res["party"], "options": []}
+            _count(d, "corrections")
+            return finish(d), "updated"
     if is_correction(text) and parse_date(text) and not quantities_in(" ".join(norm(text).split()[1:])):
         d["delivery"] = parse_date(text)  # "nahi, parso": only the day changes
         _count(d, "corrections")
@@ -583,6 +621,17 @@ def _answer(d, text: str):
         have = {ln["item"]["code"] for ln in d["lines"] if ln["item"]}
         known = [ln for ln in new if ln["item"] and ln["item"]["code"] in have and ln["qty"] is None and not ln["qty_alts"]]
         new = [ln for ln in new if ln not in known]  # "Fortune" again, no quantity: already in the order
+        if new and all(not ln["item_text"] for ln in new) and not q and d["lines"]:
+            target = _line(d, d.get("last_line_id")) or (d["lines"][0] if len(d["lines"]) == 1 else None)
+            if target and len(new) == 1 and new[0]["qty"] is not None and target["qty"] is not None \
+                    and (_ADD_WORDS & set(norm(text).split())) and new[0]["unit"] in (None, target["unit"]):
+                total = float(target["qty"]) + float(new[0]["qty"])  # "2 carton aur": to the line just changed
+                _set_qty(target, [int(total) if total.is_integer() else total])
+                _count(d, "corrections")
+                return finish(d), "updated"
+            finish(d)
+            d["say"] = f"Kis item ki quantity hai? Item ka naam bolein. {_tail(d)}"
+            return d, "repeat"
         if new:
             d["lines"].extend(new)
             handled = True

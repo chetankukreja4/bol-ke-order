@@ -64,7 +64,7 @@ _FILLER = {norm(w) for w in [
     "hota", "hoti", "hoga", "hogi", "honge", "rakh", "rakhe", "rakha", "rakho", "keh", "kah", "rahe", "karva",
     "karwa", "denge", "dikat", "dikkat", "bat", "baat", "bol", "dun", "dunga", "jayega", "jayegi", "jaega",
     "puch", "pooch", "bikte", "rehte", "wali", "koi", "apne", "apke", "aapke", "pas", "paas", "padegi", "padega", "lagega", "lagegi", "padta", "kam", "jayenge", "jaenge", "jayengi", "dono", "donon", "tino", "tinon",
-    "vahan", "wahan", "yahan", "idhar", "udhar"]}
+    "vahan", "wahan", "yahan", "idhar", "udhar", "bola", "boli", "bole"]}
 # A clause that starts like this gives the other quantity for the line before.
 _ELSE_STARTS = [norm(w).split() for w in ["nahi toh", "nahi to", "nahin toh", "nahin to", "nahi tho",
                                           "warna", "varna", "ya phir", "ya fir", "otherwise"]]
@@ -327,7 +327,7 @@ def _item_swap(toks, lines):
         line = next((ln for ln in reversed(lines) if _code(ln["item_text"].split()) == was), None)
         return (line, new) if line else None
     k = next((n for n, t in enumerate(toks) if t in _NOT_WORDS), None)
-    if not k:
+    if not k or {"agar", "agr"} & set(toks):  # "agar lux nahi hai to dettol": the shop decides, see the note
         return None
     old, new = _clean_item(toks[:k]), _clean_item(toks[_fix_markers(toks, k):])
     if not old or not new:
@@ -518,6 +518,8 @@ def _split_not(raw):
     if not k or {"agar", "agr", "toh", "warna", "varna"} & set(raw):  # "Lux agar nahi hai toh Dettol": a condition
         return None
     before = raw[:k]
+    if before[-1] in _DATE_TOKENS:  # "Lux kal nahi parso": the day is what is corrected
+        return None
     cut = code = None
     for j in range(len(before) - 1, -1, -1):  # the item right before "nahi"
         if code is not None and not _clean_item([before[j]]):
@@ -537,9 +539,9 @@ def _split_not(raw):
     q = _read_qty(before, 0)
     q = q if q and q["end"] <= cut and not _clean_item(before[q["end"]:cut]) else None
     rest = ([] if q else before[:cut]) + raw[_fix_markers(raw, k):]
-    if q is None and any(_read_qty(before, n) for n in range(len(before))):
+    if q and any(_read_qty(rest, n) for n in range(len(rest))):
         return None  # "10 carton Lux nahi 12": a quantity fix, handled elsewhere
-    if any(_read_qty(rest, n) for n in range(len(rest))):
+    if not q and any(_read_qty(raw, n) for n in range(cut, len(raw))):
         return None
     return code, rest, q
 
@@ -670,7 +672,9 @@ def extract_rules(text: str, call: bool = False):
                     target["unit"] = q["unit"] or target["unit"]
                     target["heard"] += " / " + " ".join(raw)
                     continue
-        if raw and lines and _fix_markers(raw, 0) == len(raw):  # "no wait," / "nahi nahi," then the right quantity
+        if raw and lines and (_fix_markers(raw, 0) == len(raw) or (
+                _FIX_WORDS & set(raw) and not _clean_item([t for t in raw if t not in _FIX_WORDS]) and not any(_read_qty(raw, n) for n in range(len(raw))))):
+            # "no wait," / "nahi nahi," / "galti se bola," then the right quantity
             fix_next = True
             continue
         if fix_next and lines:
@@ -713,6 +717,18 @@ def extract_rules(text: str, call: bool = False):
                 i = q["end"]
             else:
                 i += 1
+        if not spans and not long_call and lines and _condition(toks) and _clean_item(toks):
+            note = " ".join(toks)  # "agar lux nahi hai to dettol": shown on the line, the shop decides
+            lines[-1]["note"] = f"{lines[-1]['note']}; {note}" if lines[-1].get("note") else note
+            continue
+        packed = []
+        for sp in spans:  # "5 bag 50 kilo cheeni": 50 kilo is the bag's size, not a second line
+            if packed and packed[-1][1]["end"] == sp[0] and packed[-1][1]["unit"] in _PACK_UNITS \
+                    and sp[1]["unit"] in _SIZE_UNITS and not long_call:
+                packed[-1] = (packed[-1][0], dict(packed[-1][1], end=sp[1]["end"]))
+                continue
+            packed.append(sp)
+        spans = packed
         if not spans:
             # no quantity: rate questions and small talk are not lines, but remember the item they name
             named_item = _named_item(toks, party_tokens)
@@ -742,11 +758,17 @@ def extract_rules(text: str, call: bool = False):
                 continue
         each = spans[0][1] if doubled and not long_call and len(spans) == 1 else None
         cond = _condition(toks)
+        no_party = lambda ws: [t for t in ws if t not in party_tokens]  # noqa: E731
+        item_first = len(spans) > 1 and not long_call and _clean_item(no_party(toks[:spans[0][0]])) \
+            and not _clean_item(no_party(toks[spans[-1][1]["end"]:])) \
+            and all(_clean_item(no_party(toks[spans[m - 1][1]["end"]:spans[m][0]])) for m in range(1, len(spans)))
         for n, (start, q) in enumerate(spans):
             stop = spans[n + 1][0] if n + 1 < len(spans) else len(toks)
             stop = min([stop] + [k for k in skipped if k > start])
             after = [t for t in toks[q["end"]:stop] if t not in party_tokens]
             item = _clean_item(after)
+            if item_first:  # "lux 10 carton lifebuoy 5 carton": each name goes with the number after it
+                item = _clean_item(no_party(toks[(spans[n - 1][1]["end"] if n else 0):start]))
             before = _clean_item([t for t in toks[:start] if t not in party_tokens]) if n == 0 else []
             if not item and n == 0:  # "sabun 10 carton" (item said first)
                 item = before
@@ -766,7 +788,10 @@ def extract_rules(text: str, call: bool = False):
             # "saadhe teen sau to vahan se kiraya lagega": fare or price talk about nothing on the list
             if _is_bargain(toks) and match_item(" ".join(item))["status"] in ("unknown", "missing"):
                 continue
-            if long_call and not item and lines and not lines[-1]["qty_values"] and lines[-1]["item_text"] \
+            if not long_call and not item and q["unit"] in _SIZE_UNITS and lines \
+                    and {"wala", "vala", "wali", "wale"} & set(toks[q["end"]:stop]):
+                continue  # "5 bori chawal 25 kilo wala": the size of the bag
+            if not item and lines and not lines[-1]["qty_values"] and lines[-1]["item_text"] \
                     and len(q["values"]) == 1:
                 lines[-1]["qty_values"] = q["values"]  # "Amul ghee ke can chahiye. Kitne carton? Do carton."
                 lines[-1]["unit"] = q["unit"]
@@ -799,6 +824,12 @@ def extract_rules(text: str, call: bool = False):
                 continue
             if long_call and not _ADD_WORDS & set(toks) and _update_named(item, q, lines):
                 continue  # the same item again with another number later in the call: the later one counts
+            each_named = _each_named(item) if doubled and not long_call else None
+            if each_named:  # "ek ek peti lux dettol lifebuoy": the same quantity for each
+                for w in each_named:
+                    lines.append({"said_at": _next_said(lines), "heard": " ".join(toks[start:stop]), "item_text": w,
+                                  "qty_values": q["values"], "unit": q["unit"], "note": cond})
+                continue
             if not long_call and {"dono", "donon"} & set(raw) and lines and not lines[-1]["qty_values"] \
                     and lines[-1]["item_text"] and len(q["values"]) == 1:
                 lines[-1]["qty_values"] = q["values"]  # "ghee aur tel dono ek-ek litre": the ghee too
@@ -821,11 +852,26 @@ def extract_rules(text: str, call: bool = False):
     return {"party": party_res, "delivery": parse_date(text), "lines": lines, "two_parties": two_parties}
 
 
+_PACK_UNITS = {"bag", "carton", "packet", "piece", "dozen", "bundle"}
+_SIZE_UNITS = {"kg", "litre", "gram"}
+
+
+def _each_named(words):
+    """['lux', 'detol', 'lifebuoy'] -> the same words, when the whole is no one item but each word
+    is a different item on its own. Else None."""
+    if len(words) < 2 or match_item(" ".join(words))["status"] == "ok":
+        return None
+    codes = [(match_item(w).get("item") or {}).get("code") if match_item(w)["status"] == "ok" else None for w in words]
+    return words if all(codes) and len(set(codes)) == len(codes) else None
+
+
 def _asks_for_kind(words, toks):
     """'Sabun dena', 'tel chahiye', 'powder chahiye': only a generic word, said with a word that
     asks for it. A line that asks which one (QA report, 12 Dec). "Dal" also means the verb
     daalna ("daal dena" = put it in), so dal counts only with "chahiye"."""
-    if not words or not all(w in _GROUP_TOKENS for w in words) or not _SEND & set(toks):
+    if not words or not all(w in _GROUP_TOKENS for w in words):
+        return False
+    if not _SEND & set(toks) and {"dal", "daal", "dhal"} & set(words):
         return False
     if match_item(" ".join(words))["status"] != "choose":
         return False

@@ -66,6 +66,11 @@ class AudioError(Exception):
     pass
 
 
+class NoCredits(Exception):
+    """Sarvam answered 402: the account has no credits left (12 Dec: it ran out the day before
+    the finale, and the mic on Android phones silently gave nothing)."""
+
+
 def stt_available() -> bool:
     return bool(os.getenv("SARVAM_API_KEY")) and shutil.which("ffmpeg") is not None
 
@@ -103,6 +108,8 @@ async def _transcribe_chunk(client, path, key, attempts=3):
                 )
             if resp.status_code in (401, 403):
                 raise KeyNotSet("Speech key rejected")
+            if resp.status_code == 402:
+                raise NoCredits("Sarvam ke credits khatam")
             if resp.status_code in (400, 422) and not minimal:
                 # Model/mode/keyterms not accepted on this account: retry with plain settings.
                 last, minimal = httpx.HTTPStatusError(resp.text[:200], request=resp.request, response=resp), True

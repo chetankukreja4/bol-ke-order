@@ -296,20 +296,30 @@ def prewarm():
     return done
 
 
+last_problem = None  # why the chosen Sarvam voice did not speak the last line (None = it did)
+
+
 def speak(text: str):
     """Audio for one line the app says, from the cache when said before: the chosen
     Sarvam voice when the key is set, else (or when Sarvam fails) Piper."""
     line = to_speech_text(text)
     use = engine()
     key = (use, speaker() if use == "sarvam" else "", line)
+    global last_problem
     if key in _cache:
         _cache.move_to_end(key)
+        if use == "sarvam":
+            last_problem = None
         return _cache[key]
     out = None
     if use == "sarvam":
         try:
             out = _sarvam_line(clean(text))
-        except (httpx.HTTPError, ValueError, KeyError, OSError):
+            last_problem = None
+        except (httpx.HTTPError, ValueError, KeyError, OSError) as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            last_problem = "Sarvam ke credits khatam" if code == 402 else f"Sarvam awaaz nahi de raha ({code or type(e).__name__})"
+            print(f"WARNING: Sarvam text-to-speech failed: {last_problem}", flush=True)
             if not piper_available():
                 raise
     if out is None:

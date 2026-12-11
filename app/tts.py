@@ -37,6 +37,23 @@ MODEL_PATH = os.getenv("BKO_VOICE_MODEL", os.path.join(ROOT, "models", f"{VOICE}
 MAX_CHARS = 600  # a read-back is a few hundred characters
 SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
 SARVAM_TTS_MODEL = "bulbul:v3"
+
+# Sentences the app says again and again, word for word. In the Sarvam voice each is
+# made once and kept on disk (next to the database, so it survives restarts); a line
+# that starts or ends with one pays only for the part in between. (Owner, 11 Dec.)
+FIXED_LINES = (
+    "Boliye, main sun raha hoon.", "Awaaz saaf nahi aayi, dobara bolein.",
+    "Saari lines hat gayi. Order dobara bolein.", "Theek hai, cancel.",
+    "Kis party ka maal gaya? Party ka naam ya order number bolein.",
+    "Kis item ki quantity badalni hai? Item ka naam bolein.", "Aaj jaane wala koi order baaki nahi hai.",
+)
+FIXED_TAILS = ("Sahi hai? Haan pakka bolein.", "Delivery kab? Aaj, kal ya parso?", "Haan pakka bolein.")
+FIXED_HEADS = ("Theek hai, kuch nahi badla.", "Samjha nahi.", "Pehle ye batayein:")
+
+
+def _store_dir():
+    db = os.getenv("DB_PATH", os.path.join(ROOT, "data", "orders.db"))
+    return os.path.join(os.path.dirname(os.path.abspath(db)), "voice-cache")
 CACHE_SIZE = 300
 
 # Every Hinglish word the app itself says, in Devanagari. Names and English
@@ -215,6 +232,70 @@ def _sarvam(text: str):
     return base64.b64decode("".join(audios)), "audio/mpeg"
 
 
+def _split(text: str):
+    """(head, middle, tail) of a line in the app's own words: head / tail are fixed
+    sentences (or ""), the middle is what changes from order to order."""
+    t = re.sub(r"\s+", " ", text or "").strip()
+    if t in FIXED_LINES or t in FIXED_TAILS:
+        return "", "", t
+    head = next((h for h in FIXED_HEADS if t.startswith(h + " ")), "")
+    if head:
+        t = t[len(head):].strip()
+    if t in FIXED_TAILS:
+        return head, "", t
+    tail = next((x for x in FIXED_TAILS if t.endswith(" " + x)), "")
+    if tail:
+        t = t[: -len(tail)].strip()
+    return head, t, tail
+
+
+def _fixed(text: str):
+    """mp3 of a fixed sentence in the Sarvam voice: from disk, else made once and kept."""
+    import hashlib
+    name = hashlib.sha1(f"{SARVAM_TTS_MODEL}|{speaker()}|{text}".encode()).hexdigest()[:20] + ".mp3"
+    path = os.path.join(_store_dir(), speaker(), name)
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            return f.read()
+    audio, _ = _sarvam(to_speech_text(text))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".part"
+    with open(tmp, "wb") as f:
+        f.write(audio)
+    os.replace(tmp, path)
+    return audio
+
+
+def _strip_id3(mp3: bytes) -> bytes:
+    """An mp3 piece without its leading ID3 tag, so pieces join into one clean stream."""
+    if mp3[:3] == b"ID3" and len(mp3) > 10:
+        size = (mp3[6] << 21) | (mp3[7] << 14) | (mp3[8] << 7) | mp3[9]
+        return mp3[10 + size:]
+    return mp3
+
+
+def _sarvam_line(text: str):
+    """The whole line in the Sarvam voice, fixed parts from disk, the rest made now."""
+    head, middle, tail = _split(text)
+    parts = []
+    if head:
+        parts.append(_fixed(head))
+    if middle:
+        parts.append(_sarvam(to_speech_text(middle))[0])
+    if tail:
+        parts.append(_fixed(tail))
+    return parts[0] + b"".join(_strip_id3(p) for p in parts[1:]), "audio/mpeg"
+
+
+def prewarm():
+    """Make every fixed sentence once (run after a deploy, or it happens on first use)."""
+    done = 0
+    for t in FIXED_LINES + FIXED_TAILS + FIXED_HEADS:
+        _fixed(t)
+        done += 1
+    return done
+
+
 def speak(text: str):
     """Audio for one line the app says, from the cache when said before: the chosen
     Sarvam voice when the key is set, else (or when Sarvam fails) Piper."""
@@ -227,8 +308,8 @@ def speak(text: str):
     out = None
     if use == "sarvam":
         try:
-            out = _sarvam(line)
-        except (httpx.HTTPError, ValueError, KeyError):
+            out = _sarvam_line(clean(text))
+        except (httpx.HTTPError, ValueError, KeyError, OSError):
             if not piper_available():
                 raise
     if out is None:

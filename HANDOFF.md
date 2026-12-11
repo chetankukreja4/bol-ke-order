@@ -280,7 +280,7 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
-| (this branch `docs/handoff-cleanup`) | HANDOFF cleaned: section 0 rewritten (current state 11 Dec, live https://deltaxtool.online, what is left before the finale, laptop paths `E:\scaler` not `C:\scaler`, history newest first); Render marked old everywhere; Busy/Tally bills, Reports tab, PIN gate and 560 tests in sections 1-8; deck to-do list (section 10); accounts; PR numbers in the change log; stray `\"` quotes removed. Docs only |
+| (branch `docs/handoff-cleanup`) | HANDOFF cleaned: section 0 rewritten (current state 11 Dec, live https://deltaxtool.online, what is left before the finale, laptop paths `E:\scaler` not `C:\scaler`, history newest first); Render marked old everywhere; Busy/Tally bills, Reports tab, PIN gate and 560 tests in sections 1-8; deck to-do list (section 10); accounts; PR numbers in the change log; stray `\"` quotes removed. Docs only |
 | 4acd840 (#55, branch `fix/android-voice`) | Piper read-back on Android: one audio element unlocked on the first tap and reused, blocked play reported with its reason, Hindi browser voice preferred, 🔊 line replays on tap. 4 tests (560). `app.js?v=39`, `style.css?v=28` |
 | c24756e (#54, branch `fix/pin-gate`) | PIN asked on a full-page gate instead of `window.prompt` (a tap outside closed the prompt and showed the app). 2 tests (556). `app.js?v=38`, `style.css?v=27` |
 | c996078 (#53, branch `docs/domain-deltaxtool`) | Section 0: live app on https://deltaxtool.online (Cloudflare DNS only, Caddy certificates, sslip link kept; Flexible SSL warning). Docs only |

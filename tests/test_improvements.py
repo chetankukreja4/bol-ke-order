@@ -115,6 +115,6 @@ def test_demo_reset_clears_orders_and_restores_samples(monkeypatch, tmp_path):
     assert client.post("/api/demo/reset", json={"confirm": "nahi"}).status_code == 400
     assert client.post("/api/demo/reset", json={"confirm": "RESET"}).status_code == 200
     assert client.get("/api/orders").json() == []
-    codes = {i["code"] for i in client.get("/api/items").json()}  # samples + the shop's list (db._shop_items)
+    codes = {i["code"] for i in client.get("/api/items").json()}  # the 20 samples (the shop list is off by default)
     assert {i["code"] for i in catalog.SAMPLE_ITEMS} <= codes and len(codes) == len(catalog.SAMPLE_ITEMS) + len(db._shop_items())
     assert parse("ABC ko 10 carton Lux kal")["lines"][0]["item"]["code"] == "SP01"

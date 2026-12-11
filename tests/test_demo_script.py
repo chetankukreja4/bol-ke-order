@@ -11,7 +11,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 def _seed(db_path):
     env = dict(os.environ, BKO_NO_DOTENV="1", PYTHONIOENCODING="utf-8")
     env.pop("SARVAM_API_KEY", None)
-    env.pop("BKO_SHOP_ITEMS", None)  # the demo shows the shop's own list
+    env.pop("BKO_SHOP_ITEMS", None)  # the demo shows only the 20 kirana samples
     return subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "demo.py"), "--seed-only", "--db", db_path],
                           cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
 
@@ -30,7 +30,9 @@ def test_demo_data_is_built_and_marked_practice(tmp_path):
     assert len(orders) == 5
     assert [o["status"] for o in orders].count("dispatched") == 1
     assert all(json.loads(o["stats"])["test"] for o in orders)  # no made-up Pilot numbers
-    assert "Prakash Pipe 1''" in orders[-1]["items"]  # the shop's own list is there
+    assert "Tata Tea 1kg" in orders[-1]["items"]
+    c = sqlite3.connect(db_path)
+    assert c.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 20  # no pipe/tank list (11 Dec)
     assert "bill date" in r.stdout and "-04-01" in r.stdout  # Busy's Demo Copy takes 1-15 April only
     c = sqlite3.connect(db_path)
     meta = dict(c.execute("SELECT k, v FROM meta WHERE k LIKE 'busy_%'"))

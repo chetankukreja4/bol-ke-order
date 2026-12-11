@@ -96,7 +96,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 | Mic/internet nahi | ⌨ Order type karo ya 📋 Call transcript paste karo: wahi parsing, wahi read-back |
 | App ne galat suna | ← Peeche, text theek karo, Samjho → |
 | Busy import ruka | Box mein "left out" wajah padho; nahi to backup screenshot `Downloads\bko-demo\busy-demo-cmd-imported.jpg` |
-| Laptop hi dikkat | Backup screen recording chalao; live link https://130-210-50-127.sslip.io (PIN `data\vps-pin.txt` mein; stage pe screen pe mat dikhana) |
+| Laptop hi dikkat | Backup screen recording chalao; live link https://deltaxtool.online (PIN `data\vps-pin.txt` mein; stage pe screen pe mat dikhana) |
 | Demo data gadbad | `demo.cmd` band karke dobara chalao (fresh data, 5 seed order wapas). Pilot tab ka Demo reset **mat** use karo: wo seed order bhi mita deta hai, phir "Order 6" aur Jain ka "pichhla wala" nahi chalenge |
 
 ## Backup recording (pehle se banao)

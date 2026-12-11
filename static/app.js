@@ -1032,6 +1032,14 @@ function alreadyNote(r, kind) {
     <a href="/api/${kind.toLowerCase()}/sales.xml?day=today&amp;again=1" download>Galti se file mit gayi ho to poori file dobara lo</a>.</p>`;
 }
 
+// Part of an order went: only that part is billed; the balance stays pending and is billed
+// on the day it goes.
+function pendingNote(r) {
+  if (!r.pending || !r.pending.length) return '';
+  const rows = r.pending.map((x) => `<li>#${esc(x.id)} ${esc(x.party)}: ${x.left.map(esc).join(', ')}</li>`).join('');
+  return `<p class="fine"><b>Bill sirf gaye hue maal ka hai.</b> In orders ka baaki maal pending hai; jis din jaayega, us din ki file mein aayega:</p><ul class="fine">${rows}</ul>`;
+}
+
 async function tallyBills() {
   const box = $('busyBox');
   box.classList.remove('hidden');
@@ -1045,7 +1053,7 @@ async function tallyBills() {
     ? '<p><b>Items ya parties Tally ki masters XML se nahi aaye</b>, isliye naam Tally se mila kar nahi dekhe. Tally: Export → Masters (XML) wali file items aur parties mein daalein.</p>' : '';
   box.innerHTML = `<p><b>${r.orders.length} order Tally voucher banenge</b> (voucher type ${esc(r.settings.voucher_type)}, ledger ${esc(r.settings.sales_ledger)}).</p>
     <p class="fine">Rate Tally ke item ke Standard Selling Price se lagega; kisi bill ka rate ya discount alag ho to Tally mein us voucher ko Alter karein. Tally: Import → Transactions → XML → ye file.</p>
-    ${dated}${alreadyNote(r, 'Tally')}${left ? `<p>Ye Tally file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    ${dated}${alreadyNote(r, 'Tally')}${pendingNote(r)}${left ? `<p>Ye Tally file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
     <div class="row">${r.orders.length ? '<a class="btn" href="/api/tally/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
     <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
   $('busyClose').onclick = () => box.classList.add('hidden');
@@ -1065,7 +1073,7 @@ async function busyBills() {
     ? '<p class="fine">Items ya parties Busy ki XML se nahi aaye, isliye naam Busy se mila kar nahi dekhe. Busy import mein koi naam na mile to wo bill wahi rukega.</p>' : '';
   box.innerHTML = `<p><b>${r.orders.length} order Busy bill banenge</b> (series ${esc(r.settings.series)}, ${esc(r.settings.sale_type)}${r.settings.godown ? `, godown ${esc(r.settings.godown)}` : ''}).</p>
     <p class="fine">Rate aur discount file mein nahi hain: Busy mein har bill kholkar rate/discount daal kar save karein. Busy: Administration → Data Export Import → Data Export/Import (XML) → Import Data.</p>
-    ${dated}${noCompany}${alreadyNote(r, 'Busy')}${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    ${dated}${noCompany}${alreadyNote(r, 'Busy')}${pendingNote(r)}${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
     <div class="row">${r.orders.length ? '<a class="btn" href="/api/busy/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
     <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
   $('busyClose').onclick = () => box.classList.add('hidden');

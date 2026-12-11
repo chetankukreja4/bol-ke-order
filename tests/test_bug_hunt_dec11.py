@@ -101,3 +101,70 @@ def test_supplier_groups_are_not_customers():
     assert not importer._customer_group("Pipe Suppliers")
     assert not importer._customer_group("Local Vendors")
     assert importer._customer_group("Delhi Customers") and importer._customer_group("Sundry Debtors")
+
+
+def _busy_qtys(xml):
+    import re
+    out = {}
+    for sale in re.findall(rb"<Sale>.*?</Sale>", xml, re.S):
+        party = re.search(rb"<MasterName1>([^<]+)", sale).group(1).decode()
+        out[party] = [float(q) for q in re.findall(rb"<Qty>([^<]+)", sale)]
+    return out
+
+
+@pytest.mark.parametrize("kind", ["busy", "tally"])
+def test_partial_dispatch_bills_only_what_went_and_the_balance_later(kind):
+    """Owner, 11 Dec: in a part dispatch only the goods that went are billed; the rest stays a
+    pending order and is billed when it goes."""
+    import re
+    o = _order("Bittu ko pandrah carton Dettol aur 7 carton Wheel kal")
+    assert client.post(f"/api/orders/{o['id']}/dispatch", json={"mode": "tempo", "qtys": [5, 0]}).status_code == 200
+    pre = client.get(f"/api/{kind}/sales?day=today").json()
+    assert pre["orders"] == [o["id"]]
+    assert pre["pending"][0]["id"] == o["id"] and "10 carton Dettol Soap" in pre["pending"][0]["left"]
+    x = client.get(f"/api/{kind}/sales.xml?day=today&mark=1").content
+    if kind == "busy":
+        assert _busy_qtys(x) == {"Bittu Store": [5.0]}  # Wheel did not go: not billed
+    else:
+        assert [q.strip() for q in re.findall(rb"<BILLEDQTY>([^<]+)", x)] == [b"5 Ctn"]
+    assert client.get(f"/api/{kind}/sales?day=today").json()["orders"] == []  # nothing new
+    # the rest goes: only the balance is billed
+    assert client.post(f"/api/orders/{o['id']}/dispatch", json={"mode": "truck"}).status_code == 200
+    x = client.get(f"/api/{kind}/sales.xml?day=today&mark=1").content
+    if kind == "busy":
+        assert _busy_qtys(x) == {"Bittu Store": [10.0, 7.0]}
+    else:
+        assert [q.strip() for q in re.findall(rb"<BILLEDQTY>([^<]+)", x)] == [b"10 Ctn", b"7 Ctn"]
+    pre = client.get(f"/api/{kind}/sales?day=today").json()
+    assert pre["orders"] == [] and pre["pending"] == [] and [a["id"] for a in pre["already"]] == [o["id"]]
+
+
+def test_order_billed_before_it_went_is_not_billed_again_when_it_goes():
+    o = _order("Gupta ji ko das peti Lux kal")
+    assert _busy_qtys(client.get("/api/busy/sales.xml?day=today&mark=1").content) == {"Gupta Kirana": [10.0]}
+    client.post(f"/api/orders/{o['id']}/dispatch", json={"mode": "tempo", "qtys": [4]})
+    client.post(f"/api/orders/{o['id']}/dispatch", json={"mode": "tempo"})
+    assert client.get("/api/busy/sales?day=today").json()["orders"] == []
+
+
+def test_balance_sent_on_a_later_day_is_billed_that_day():
+    from datetime import timedelta
+    from app.parser import today
+    o = _order("Bittu ko pandrah carton Dettol kal")
+    client.post(f"/api/orders/{o['id']}/dispatch", json={"mode": "tempo", "qtys": [5]})
+    client.get("/api/busy/sales.xml?day=today&mark=1")
+    later = (today() + timedelta(days=1)).isoformat()
+    with db._conn() as c:  # the balance goes tomorrow
+        c.execute("INSERT INTO dispatches (order_id, mode, day, at, lines) VALUES (?, 'truck', ?, ?, '[]')",
+                  (o["id"], later, later + "T10:00:00+05:30"))
+        c.execute("UPDATE orders SET status='dispatched', sent=? WHERE id=?", ("[15]", o["id"]))
+    assert _busy_qtys(client.get(f"/api/busy/sales.xml?day={later}").content) == {"Bittu Store": [10.0]}
+
+
+def test_edit_of_a_billed_order_never_makes_a_second_bill():
+    o = _order("Gupta ji ko das peti Lux kal")
+    client.get("/api/busy/sales.xml?day=today&mark=1")
+    dr = client.get(f"/api/orders/{o['id']}/draft").json()
+    dr["lines"][0]["qty"] = 12  # staff change the Busy bill by hand (they are told)
+    assert client.post("/api/orders", json={"draft": dr}).status_code == 200
+    assert client.get("/api/busy/sales?day=today").json()["orders"] == []

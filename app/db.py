@@ -70,7 +70,8 @@ NEW_ORDER_COLUMNS = [("stats", "TEXT"), ("seconds_to_confirm", "REAL"),
                      ("checked", "TEXT"), ("checked_at", "TEXT"),
                      ("sent", "TEXT"),
                      ("busy_exported_at", "TEXT"), ("busy_entered_at", "TEXT"),  # Busy reconciliation
-                     ("short_closed_at", "TEXT")]  # part went, the rest will not go  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
+                     ("short_closed_at", "TEXT"),
+                     ("billed", "TEXT")]  # JSON list: how much of each line is already in a Busy/Tally bill file  # part went, the rest will not go  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
 
 
 def _conn():
@@ -116,7 +117,17 @@ def _row(r):
         "edited_at": r["edited_at"], "cancelled_at": r["cancelled_at"],
         "busy_exported_at": r["busy_exported_at"], "busy_entered_at": r["busy_entered_at"],
         "short_closed_at": r["short_closed_at"],
+        "billed": _billed(r, qtys),
     }
+
+
+def _billed(r, qtys):
+    """How much of each line is in a bill file already. An order sent to a bill file before
+    this was kept (busy_exported_at, no list) counts as billed in full: never twice."""
+    if r["billed"]:
+        b = json.loads(r["billed"])
+        return [_num(b[k]) if k < len(b) else 0 for k in range(len(qtys))]
+    return list(qtys) if r["busy_exported_at"] else [0] * len(qtys)
 
 
 def _seconds_since(stats, now):
@@ -229,6 +240,30 @@ def mark_dispatched(order_id, mode, qtys=None):
                    json.dumps([{"code": ln["code"], "name": ln["name"], "unit": ln["unit"], "qty": q}
                                for ln, q in zip(o["lines"], now) if q])))
         return get_order(order_id, c)
+
+
+def mark_billed(bills):
+    """bills: {order id: [quantity of each line put in this bill file]}: added to what each
+    line already has in bill files; also the order's sent-to-billing tick."""
+    now = datetime.now(IST).isoformat(timespec="seconds")
+    with _conn() as c:
+        for oid, qtys in bills.items():
+            o = get_order(oid, c)
+            if not o:
+                continue
+            total = [_num(b + (qtys[k] if k < len(qtys) else 0)) for k, b in enumerate(o["billed"])]
+            c.execute("UPDATE orders SET billed=?, busy_exported_at=IFNULL(busy_exported_at, ?) WHERE id=?",
+                      (json.dumps(total), now, oid))
+
+
+def orders_for_bills(day):
+    """Orders saved on that day or with goods sent that day (a balance sent later is billed
+    on the day it goes), oldest first; not cancelled, not practice."""
+    with _conn() as c:
+        rows = [_row(r) for r in c.execute(
+            "SELECT * FROM orders WHERE (substr(created_at, 1, 10)=? OR id IN (SELECT order_id FROM dispatches WHERE day=?)"
+            " OR dispatch_date=?) AND status!='cancelled' ORDER BY id", (day, day, day))]
+    return [o for o in rows if not (o.get("stats") or {}).get("test")]
 
 
 def mark_busy_exported(ids):
@@ -375,12 +410,16 @@ def update_order(order_id, draft):
     lines = draft["lines"]
     with _conn() as c:
         n = c.execute(
-            "UPDATE orders SET party=?, party_code=?, items=?, quantities=?, units=?, delivery_date=?, edited_at=?"
+            "UPDATE orders SET party=?, party_code=?, items=?, quantities=?, units=?, delivery_date=?, edited_at=?,"
+            # already in a bill file: staff change that bill by hand (they are told), so the
+            # new quantities count as billed and never go in a second bill
+            " billed=CASE WHEN billed IS NOT NULL OR busy_exported_at IS NOT NULL THEN ? ELSE billed END"
             " WHERE id=? AND status='confirmed' AND IFNULL(sent, '')=''",  # nothing has gone yet
             (draft["party"]["party"]["name"], draft["party"]["party"]["code"],
              json.dumps([{"code": l["item"]["code"], "name": l["item"]["name"]} for l in lines]),
              json.dumps([l["qty"] for l in lines]), json.dumps([l["unit"] for l in lines]),
-             draft["delivery"]["date"], datetime.now(IST).isoformat(timespec="seconds"), order_id)).rowcount
+             draft["delivery"]["date"], datetime.now(IST).isoformat(timespec="seconds"),
+             json.dumps([l["qty"] for l in lines]), order_id)).rowcount
         return get_order(order_id, c) if n else None
 
 

@@ -474,3 +474,14 @@ body:has(#screen-confirm.active) .toast { bottom: calc(140px + env(safe-area-ins
 .usual { border: 1px dashed var(--q-line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; font-size: 14px; }
 .usual ul { margin: 6px 0; padding-left: 18px; }
 .usual small { color: var(--muted, #666); }
+
+/* Shop PIN gate: covers the whole app until the PIN is right; no tap outside closes it. */
+.pin-gate { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: var(--bg); }
+.pin-card { width: min(360px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 24px; display: grid; gap: 12px; text-align: center; }
+.pin-card h2 { margin: 0; }
+.pin-card input { font-size: 24px; text-align: center; letter-spacing: 6px; padding: 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.pin-msg { min-height: 1.4em; margin: 0; color: #c0392b; font-weight: 600; }
+body.locked > header, body.locked > nav, body.locked > main { visibility: hidden; }

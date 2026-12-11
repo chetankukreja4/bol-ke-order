@@ -66,6 +66,13 @@ def _grid(filename, data):
         return [[_cell(c) for c in row] for row in csv.reader(io.StringIO(text), dialect)]
     if name.endswith(".xlsx"):
         import openpyxl
+        import zipfile
+        try:  # an .xlsx is a zip: a tiny file can unpack to gigabytes (security report L-03)
+            unpacked = sum(i.file_size for i in zipfile.ZipFile(io.BytesIO(data)).infolist())
+        except (zipfile.BadZipFile, ValueError):
+            unpacked = 0
+        if unpacked > 60 * 1024 * 1024 or unpacked > 200 * max(len(data), 1):
+            raise ImportProblem("Ye Excel file bahut badi hai. CSV mein save karke dobara bhejein.")
         try:
             wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         except Exception as e:  # corrupt file, password, not really xlsx

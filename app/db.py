@@ -309,6 +309,11 @@ def restore_from(path):
         if not {"orders", "items", "parties"} <= tables:
             raise ValueError("Ye Bol-ke-Order ka backup nahi lagta")
         test.execute("SELECT id, party, items FROM orders LIMIT 1").fetchall()
+        # hidden code (a trigger that wipes new orders) would keep running after the restore
+        if test.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger', 'view')").fetchone():
+            raise ValueError("Is backup mein trigger ya view hai: ye app ka apna backup nahi lagta")
+        if test.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise ValueError("Backup file kharab hai")
     except sqlite3.DatabaseError as e:
         raise ValueError("File khul nahi rahi: ye backup (.db) file nahi hai") from e
     finally:
@@ -316,6 +321,13 @@ def restore_from(path):
     keep = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)),
                         f"before-restore-{datetime.now(IST).strftime('%Y%m%d-%H%M%S')}.db")
     backup_to(keep)
+    folder = os.path.dirname(keep)  # keep only the last 3 old copies, so the disk never fills
+    old = sorted(f for f in os.listdir(folder) if f.startswith("before-restore-") and f.endswith(".db"))
+    for f in old[:-3]:
+        try:
+            os.remove(os.path.join(folder, f))
+        except OSError:
+            pass
     src = sqlite3.connect(path)
     try:
         dst = sqlite3.connect(DB_PATH)

@@ -45,6 +45,36 @@ def new_stats(source, draft, test=False, elapsed=None, carry=None):
     }
 
 
+def clean_stats(stats, draft):
+    """The stats as the browser sent them back on save, checked (security report P-02): counts
+    are whole numbers 0-500, the start is a real time in the last 2 hours, the source is known.
+    Anything else is replaced, so the pilot numbers cannot be pushed around by a hand-made draft."""
+    if not isinstance(stats, dict):
+        return None  # an old draft without stats: saved without time, as before
+    s = stats
+    fresh = new_stats("typed", draft, bool(s.get("test")))
+    out = dict(fresh)
+    out.pop("started_at")  # no believable start: no time for this order, rather than a made-up one
+    try:
+        started = datetime.fromisoformat(str(s.get("started_at")))
+        if started.tzinfo and 0 <= (datetime.now(IST) - started).total_seconds() <= 4 * MAX_ELAPSED:
+            out["started_at"] = started.isoformat(timespec="seconds")
+    except (TypeError, ValueError):
+        pass
+    if s.get("source") in SOURCES:
+        out["source"] = s["source"]
+    for k in ("questions", "corrections", "uncertain_start"):
+        try:
+            v = s.get(k, fresh[k])
+            out[k] = min(max(int(v), 0), 500) if not isinstance(v, bool) else fresh[k]
+        except (TypeError, ValueError):
+            pass
+    for k, v in s.items():  # anything else the app itself adds (right, wrong_reason...) as it was
+        if k not in fresh and (isinstance(v, (bool, int, float)) or (isinstance(v, str) and len(v) <= 40)):
+            out[k] = v
+    return out
+
+
 WRONG_REASONS = ("item", "qty", "party", "missing", "other")
 CSV_HEADER = ["id", "created_at", "party", "lines", "source", "test", "seconds_to_confirm",
               "questions", "corrections", "uncertain_start", "wrong_reason"]

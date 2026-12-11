@@ -504,6 +504,7 @@ async function saveOrder() {
     state.startedAt = null; // the next order starts its own clock
     renderDone();
     speak(`Order ${state.order.id} save ho gaya.`);
+    if (state.order.billing_note) toast(state.order.billing_note, 6000);
   } catch (e) {
     if (e.network && state.draft?.draft_id && state.draft.edit_of == null) {
       // keep it on the phone; it is sent when the network is back
@@ -565,7 +566,7 @@ function renderDone(viewOnly) {
     try { state.order = await post(`/api/orders/${o.id}/checked`, {}); toast(`Order #${o.id}: sahi tha, Pilot mein gina`); renderDone(true); }
     catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
   };
-  $('dnEdit').onclick = () => editOrder(o.id);
+  $('dnEdit').onclick = () => editOrder(o.id, o);
   $('dnCancel').onclick = () => cancelOrder(o);
   renderWrong();
 }
@@ -587,7 +588,12 @@ async function repeatOrder(o) {
 }
 
 // Edit: the saved order comes back to "Check the order"; voice or taps change it; Confirm saves under the same number.
-async function editOrder(id) {
+// An order already in a Busy/Tally bill file: changing it here does not change that bill.
+const billedWarn = (o) => (o && o.busy_exported_at
+  ? `\n\nDhyaan: ye order pehle hi Busy/Tally file mein ja chuka hai. Wahan ka bill bhi khud badalna/cancel karna hoga.` : '');
+
+async function editOrder(id, o) {
+  if (o && o.busy_exported_at && !window.confirm(`Order #${id} badlein?${billedWarn(o)}`)) return;
   try {
     state.draft = await api(`/api/orders/${id}/draft`);
     state.startedAt = null;
@@ -596,10 +602,10 @@ async function editOrder(id) {
 }
 
 async function cancelOrder(o) {
-  if (!window.confirm(`Order #${o.id} (${o.party}) cancel karein? Ye wapas nahi hoga.`)) return;
+  if (!window.confirm(`Order #${o.id} (${o.party}) cancel karein? Ye wapas nahi hoga.${billedWarn(o)}`)) return;
   try {
     state.order = await post(`/api/orders/${o.id}/cancel`, {});
-    toast(`Order #${o.id} cancel ho gaya`);
+    toast(state.order.billing_note || `Order #${o.id} cancel ho gaya`, state.order.billing_note ? 6000 : undefined);
     renderDone(true);
     loadOrders();
   } catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
@@ -783,7 +789,7 @@ function renderBusy(B) {
   const card = (o, tick) => `<div class="row-card static"><div class="rc-main"><b>#${esc(o.id)} ${esc(o.party)}</b><small>${orderSummary(o)}</small>
       ${o.why ? `<small class="late-days">${esc(o.why)}</small>` : ''}</div>${tick ? `<button class="btn btn-outline btn-xs" data-busy="${esc(o.id)}">✔ Busy mein ho gaya</button>` : ''}</div>`;
   $('rpBusyCount').textContent = B.fix.length ? `${B.fix.length} badlo` : '';
-  $('rpBusy').innerHTML = `<p><b>${B.orders}</b> order · <b>${B.exported}</b> CSV mein gaye · <b>${B.entered}</b> Busy mein daale</p>
+  $('rpBusy').innerHTML = `<p><b>${B.orders}</b> order · <b>${B.exported}</b> CSV/Busy/Tally file mein gaye · <b>${B.entered}</b> billing mein daale</p>
     ${B.fix.length ? `<h4>Busy mein bhi badlo</h4><div class="list">${B.fix.map((o) => card(o, false)).join('')}</div>` : ''}
     ${B.waiting.length ? `<h4>CSV mein gaye, Busy mein tick baaki (${B.waiting.length}) <button class="btn btn-outline btn-xs" id="busyAll">✔ Sab ho gaye</button></h4>
       <div class="list">${B.waiting.map((o) => card(o, true)).join('')}</div>` : ''}
@@ -1017,6 +1023,15 @@ function initItems() {
 
 // Busy Sales bills: the shop makes the bill straight from the phone order, so the day's
 // orders go into Busy as Sales bills (quantities only; rate and discount are put in Busy).
+// Orders already in an earlier Busy/Tally file are left out, so importing twice never makes
+// every bill twice; this note says so and offers that file again on purpose.
+function alreadyNote(r, kind) {
+  if (!r.already || !r.already.length) return '';
+  const ids = r.already.map((x) => `#${esc(x.id)} ${esc(x.party)}`).join(', ');
+  return `<p class="fine"><b>${r.already.length} order pehle hi ${kind} file mein ja chuke</b> (${ids}), isliye is file mein nahi hain. Ek hi file do baar import karne se ${kind} mein bill do baar banenge.
+    <a href="/api/${kind.toLowerCase()}/sales.xml?day=today&amp;again=1" download>Galti se file mit gayi ho to poori file dobara lo</a>.</p>`;
+}
+
 async function tallyBills() {
   const box = $('busyBox');
   box.classList.remove('hidden');
@@ -1030,7 +1045,7 @@ async function tallyBills() {
     ? '<p><b>Items ya parties Tally ki masters XML se nahi aaye</b>, isliye naam Tally se mila kar nahi dekhe. Tally: Export → Masters (XML) wali file items aur parties mein daalein.</p>' : '';
   box.innerHTML = `<p><b>${r.orders.length} order Tally voucher banenge</b> (voucher type ${esc(r.settings.voucher_type)}, ledger ${esc(r.settings.sales_ledger)}).</p>
     <p class="fine">Rate Tally ke item ke Standard Selling Price se lagega; kisi bill ka rate ya discount alag ho to Tally mein us voucher ko Alter karein. Tally: Import → Transactions → XML → ye file.</p>
-    ${dated}${left ? `<p>Ye Tally file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    ${dated}${alreadyNote(r, 'Tally')}${left ? `<p>Ye Tally file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
     <div class="row">${r.orders.length ? '<a class="btn" href="/api/tally/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
     <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
   $('busyClose').onclick = () => box.classList.add('hidden');
@@ -1050,7 +1065,7 @@ async function busyBills() {
     ? '<p class="fine">Items ya parties Busy ki XML se nahi aaye, isliye naam Busy se mila kar nahi dekhe. Busy import mein koi naam na mile to wo bill wahi rukega.</p>' : '';
   box.innerHTML = `<p><b>${r.orders.length} order Busy bill banenge</b> (series ${esc(r.settings.series)}, ${esc(r.settings.sale_type)}${r.settings.godown ? `, godown ${esc(r.settings.godown)}` : ''}).</p>
     <p class="fine">Rate aur discount file mein nahi hain: Busy mein har bill kholkar rate/discount daal kar save karein. Busy: Administration → Data Export Import → Data Export/Import (XML) → Import Data.</p>
-    ${dated}${noCompany}${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
+    ${dated}${noCompany}${alreadyNote(r, 'Busy')}${left ? `<p>Ye Busy file mein nahi gaye, haath se daalein:</p><ul>${left}</ul>` : ''}${notChecked}
     <div class="row">${r.orders.length ? '<a class="btn" href="/api/busy/sales.xml?day=today&amp;mark=1" download>⬇ File download karo</a>' : ''}
     <button class="btn btn-outline" type="button" id="busyClose">Band karo</button></div>`;
   $('busyClose').onclick = () => box.classList.add('hidden');

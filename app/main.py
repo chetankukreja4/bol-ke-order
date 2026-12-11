@@ -544,6 +544,7 @@ def create_order(body: DraftIn):
         saved = db.update_order(o["id"], d)
         if saved is None:  # cancelled or dispatched from another phone a moment ago
             raise HTTPException(409, f"Order {o['id']} ab badal nahi sakta (abhi kisi aur ne badla)")
+        saved = dict(saved, billing_note=_billing_note(o, "edit"))
     else:
         saved = db.save_order(d)
     # Staff picked the item for a line the app was not sure about, then said "haan pakka":
@@ -579,7 +580,16 @@ def order_cancel(order_id: int):
     done = db.cancel_order(order_id)
     if done is None:
         raise HTTPException(409, f"Order {order_id} cancel nahi ho sakta (abhi kisi aur ne badla)")
-    return done
+    return dict(done, billing_note=_billing_note(o, "cancel"))
+
+
+def _billing_note(o, what):
+    """An order already in a Busy/Tally bill file: the bill there does not change by itself."""
+    if not o.get("busy_exported_at"):
+        return None
+    did = "cancel hua" if what == "cancel" else "badla"
+    return (f"Order #{o['id']} pehle hi Busy/Tally file mein ja chuka tha. Yahan {did}; "
+            f"Busy/Tally mein uska bill bhi khud {'cancel' if what == 'cancel' else 'badal'} karein.")
 
 
 @app.get("/api/orders")
@@ -949,17 +959,28 @@ def _busy_known():
             "units": json.loads(db.get_meta("busy_units") or "{}")}
 
 
-def _busy_sales(day):
+def _bill_rows(day, again):
+    """(day, orders for the bill file, orders already in an earlier file). An order already
+    exported (busy_exported_at) is left out unless again=1: a second import of the same
+    file would make every bill twice in Busy or Tally."""
     from .parser import today as _today
     d = _today().isoformat() if day in (None, "", "today") else day
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
         raise HTTPException(400, "day must be today or YYYY-MM-DD")
     rows = db.orders_on_day(d)
+    sent = [o for o in rows if o.get("busy_exported_at")]
+    if not again:
+        rows = [o for o in rows if not o.get("busy_exported_at")]
+    return d, rows, [{"id": o["id"], "party": o["party"], "at": o["busy_exported_at"]} for o in sent]
+
+
+def _busy_sales(day, again=0):
+    d, rows, sent = _bill_rows(day, again)
     items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
     known = _busy_known()
     data, done, left = busy.sales_xml(rows, _bill_date(d), items_unit, known,
                                       company=db.get_meta("busy_company") or None)
-    return d, data, done, left, known
+    return d, data, done, left, known, sent
 
 
 def _bill_date(day, env="BKO_BUSY_BILL_DATE"):
@@ -974,21 +995,22 @@ def _bill_date(day, env="BKO_BUSY_BILL_DATE"):
 
 
 @app.get("/api/busy/sales")
-def busy_sales_preview(day: str | None = None):
-    """What the Busy bill file for the day would hold: the orders that go in and the
-    ones left out with why (staff enter those by hand)."""
-    d, _, done, left, known = _busy_sales(day)
-    return {"day": d, "bill_date": _bill_date(d).isoformat(), "orders": done, "left_out": left,
+def busy_sales_preview(day: str | None = None, again: int = 0):
+    """What the Busy bill file for the day would hold: the orders that go in, the ones
+    left out with why (staff enter those by hand) and the ones already in a file."""
+    d, _, done, left, known, sent = _busy_sales(day, again)
+    return {"day": d, "bill_date": _bill_date(d).isoformat(), "orders": done, "left_out": left, "already": sent,
             "settings": busy.settings(db.get_meta("busy_company") or None),
             "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None},
             "company": bool(db.get_meta("busy_company"))}
 
 
 @app.get("/api/busy/sales.xml")
-def busy_sales_xml(day: str | None = None, mark: int = 0):
+def busy_sales_xml(day: str | None = None, mark: int = 0, again: int = 0):
     """The day's orders as Busy Sales bills (Busy: Data Export/Import (XML) -> Import Data).
-    Quantities only: staff put rate and discount in Busy before saving each bill."""
-    d, data, done, _, _ = _busy_sales(day)
+    Quantities only: staff put rate and discount in Busy before saving each bill.
+    Orders already in an earlier file are left out unless again=1."""
+    d, data, done, _, _, _ = _busy_sales(day, again)
     if mark:
         db.mark_busy_exported([o["id"] for o in db.orders_on_day(d) if o["id"] in done and not o.get("busy_exported_at")])
     # .DAT: Busy's Import Data file dialog shows only .dat / .zip files.
@@ -996,33 +1018,31 @@ def busy_sales_xml(day: str | None = None, mark: int = 0):
                     headers={"Content-Disposition": f'attachment; filename="busy-sales-{d}.DAT"'})
 
 
-def _tally_sales(day):
-    from .parser import today as _today
-    d = _today().isoformat() if day in (None, "", "today") else day
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
-        raise HTTPException(400, "day must be today or YYYY-MM-DD")
-    rows = db.orders_on_day(d)
+def _tally_sales(day, again=0):
+    d, rows, sent = _bill_rows(day, again)
     items_unit = {i["code"]: i["unit"] for i in catalog.CATALOG}
     known = _known("tally")
     data, done, left = tally.sales_xml(rows, _bill_date(d, "BKO_TALLY_BILL_DATE"), items_unit, known)
-    return d, data, done, left, known
+    return d, data, done, left, known, sent
 
 
 @app.get("/api/tally/sales")
-def tally_sales_preview(day: str | None = None):
-    """What the Tally voucher file for the day would hold, and what is left out and why."""
-    d, _, done, left, known = _tally_sales(day)
+def tally_sales_preview(day: str | None = None, again: int = 0):
+    """What the Tally voucher file for the day would hold, what is left out and why, and
+    what already went in an earlier file."""
+    d, _, done, left, known, sent = _tally_sales(day, again)
     return {"day": d, "bill_date": _bill_date(d, "BKO_TALLY_BILL_DATE").isoformat(), "orders": done,
-            "left_out": left, "settings": tally.settings(),
+            "left_out": left, "already": sent, "settings": tally.settings(),
             "checked": {"items": known["items"] is not None, "parties": known["parties"] is not None}}
 
 
 @app.get("/api/tally/sales.xml")
-def tally_sales_xml(day: str | None = None, mark: int = 0):
+def tally_sales_xml(day: str | None = None, mark: int = 0, again: int = 0):
     """The day's orders as Tally Sales vouchers (Tally: Import -> Transactions, XML),
     at each item's Standard Selling Price from Tally's masters. mark=1 ticks them as sent to the
-    billing software (the same tick as the Busy file)."""
-    d, data, done, _, _ = _tally_sales(day)
+    billing software (the same tick as the Busy file); orders already in an earlier file
+    are left out unless again=1."""
+    d, data, done, _, _, _ = _tally_sales(day, again)
     if mark:
         db.mark_busy_exported([o["id"] for o in db.orders_on_day(d) if o["id"] in done and not o.get("busy_exported_at")])
     return Response(data, media_type="application/xml",

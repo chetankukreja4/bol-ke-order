@@ -216,7 +216,7 @@ def to_items(rows, existing=()):
 # "Sundry Debtors" or a shop-made sub-group of it ("Delhi Parties").
 NOT_CUSTOMER = ("bank", "cash", "expense", "creditor", "dut", "tax", "capital", "loan", "income",
                 "purchase", "sale", "stock", "asset", "liabilit", "reserve", "provision", "suspense",
-                "deposit", "investment", "branch", "profit")
+                "deposit", "investment", "branch", "profit", "supplier", "vendor")
 
 
 BUSY_HEADINGS = {"sundry debtors", "sundry creditors", "bank accounts", "bank od account", "cash-in-hand",

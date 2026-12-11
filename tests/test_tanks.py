@@ -159,9 +159,10 @@ def test_answer_picks_the_variant(tank_shop, phrase, answer, want):
     assert choose_from(answer, m["options"])["name"] == want
 
 
-def test_fresh_database_has_the_shop_items(tmp_path, monkeypatch):
-    """Render free has no disk: every restart starts fresh, and the shop's list is there."""
+def test_fresh_database_has_the_shop_items_when_asked(tmp_path, monkeypatch):
+    """BKO_SHOP_ITEMS=1 adds the shop's pipe and tank list to a fresh database."""
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "fresh.db"))
+    monkeypatch.setenv("BKO_SHOP_ITEMS", "1")
     items = db.list_items()
     names = {i["name"] for i in items}
     assert len(items) == len(catalog.SAMPLE_ITEMS) + 210
@@ -169,10 +170,11 @@ def test_fresh_database_has_the_shop_items(tmp_path, monkeypatch):
     assert len({i["code"] for i in items}) == len(items)
 
 
-def test_shop_items_can_be_turned_off(tmp_path, monkeypatch):
+def test_shop_items_are_off_by_default(tmp_path, monkeypatch):
+    """11 Dec: a fresh database (and the demo) has only the 20 kirana samples."""
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "off.db"))
-    monkeypatch.setenv("BKO_SHOP_ITEMS", "0")
-    assert len(db.list_items()) == len(catalog.SAMPLE_ITEMS)
+    monkeypatch.delenv("BKO_SHOP_ITEMS", raising=False)
+    assert len(db.list_items()) == len(catalog.SAMPLE_ITEMS) == 20
 
 
 @pytest.mark.parametrize("reply,qty", [

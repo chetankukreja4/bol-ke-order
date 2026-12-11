@@ -41,7 +41,7 @@ Har ek ke baad ← Peeche / + Naya order. Jitna time ho utne karo:
 |---|---|---|
 | "Sharma ji ko 6 bori cheeni parso" | "Kaun sa party? Sharma Traders ya Sharma General Store?" | button **Sharma General Store** dabao |
 | "Gupta ji ko 10 ya 12 carton Maggi kal" | "Maggi Noodles 10 ya 12 carton? Kitna?" | "12" |
-| "Sharma Traders ko 2 Vectus tank 1000 litre kal" | "Pakka nahi hoon… Vectus Tank Safe / Silk T/L / Smart T/L 1000 Ltr?" (shop ki asli list) | button dabao, ya bolo "Silk wala" / "doosra" / "2". Quantity 2 hi rahegi |
+| "Sharma Traders ko 2 peti sabun kal" | "Kaun sa soap brand?" Lux / Lifebuoy / Dettol | button dabao, ya bolo "Lifebuoy wala" / "doosra" / "2". Quantity 2 hi rahegi |
 
 Line: "Galat order dheere order se bura hai. Isliye order ke raaste mein koi LLM nahi: same shabd, same order, har baar. Dukaan ke apne shabd confirm ke baad seekhta hai."
 

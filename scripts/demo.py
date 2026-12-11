@@ -9,7 +9,7 @@ Why: the free Render link sleeps and forgets everything on restart, and the hall
 WiFi is unknown. On localhost the browser mic works without HTTPS. The real shop
 database (data/orders.db) is never touched: the demo uses data/demo.db.
 
-The demo data is the 20 sample items, the shop's 210 pipe and tank items, the 7
+The demo data is the 20 sample kirana items (soap, oil, powder, atta, ...), the 7
 sample parties, and a few orders made by sending typed orders through the app's own
 API (parse, then save), exactly as staff would. They are marked as practice orders,
 so the Pilot tab shows no made-up numbers.
@@ -20,8 +20,8 @@ sample parties are "in Busy", and Busy bill files carry its settings, sale type
 Local-18%, and the date 1 April of this financial year (Busy's Demo Copy takes only
 1-15 April). So on stage: speak an order (not ticked practice), Orders -> "Aaj ke
 Busy bills", download, and import the file in that Busy company. --busy-date today
-puts the order day on the bills instead (a licensed Busy). The shop's pipe and tank
-items are not in that company, so an order with them is left out, with the reason.
+puts the order day on the bills instead (a licensed Busy). The app's items and the Busy
+company's items are the same 20, so every demo order can go to Busy.
 
 Tally the same way: "Aaj ke Tally bills" makes a file for the made-up Tally company
 (scripts/tally_demo_masters.py), at its made-up selling prices, dated the same 1 April
@@ -48,7 +48,7 @@ SEED_ORDERS = [
     "Jain brothers, 4 carton Colgate, 2 carton Parle G, kal",
     "Punjab wale ko aath bori chawal aur dus carton sarson ka tel, parso",
     "Bittu ko pandrah carton Dettol aur 7 carton Wheel, kal",
-    "ABC ko 10 Prakash pipe 1 inch aur 2 Vectus tank silk T/L 1000 litre, kal",  # the shop's own list
+    "ABC ko 5 carton Tata chai aur 3 carton Maggi, kal",
 ]
 DISPATCHED = {0: "tempo"}  # which seed orders already went out, and how
 

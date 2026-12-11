@@ -509,10 +509,10 @@ SHOP_ITEMS = os.path.join(os.path.dirname(__file__), "shop_items.csv")
 
 
 def _shop_items():
-    """The pilot shop's Busy items (Prakash, Vectus, Plasto; names only, no prices), added
-    to the samples on a fresh database, so the free Render host has them after every
-    restart. BKO_SHOP_ITEMS=0 turns it off (tests)."""
-    if os.environ.get("BKO_SHOP_ITEMS", "1") == "0" or not os.path.exists(SHOP_ITEMS):
+    """The pilot shop's Busy items (Prakash, Vectus, Plasto; names only, no prices). Off by
+    default since 11 Dec (the owner's choice for the finale: a fresh database and the demo
+    hold only the 20 kirana samples). BKO_SHOP_ITEMS=1 adds them to the samples again."""
+    if os.environ.get("BKO_SHOP_ITEMS", "0") != "1" or not os.path.exists(SHOP_ITEMS):
         return []
     from . import importer
     from .catalog import SAMPLE_ITEMS

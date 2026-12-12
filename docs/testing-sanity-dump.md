@@ -68,3 +68,4 @@ the PIN right after the finale.
 | 12 Dec 2026 | `fix/security-dec12` | 90a4986 (PR #63) | merged and deployed to the VPS (before this dump) | 637 |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | c36ba2f | pushed, PR #64 opened (not merged) | 662 |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | c36ba2f | **deployed to the VPS from the branch** (owner asked; not merged). Live check: `app.js?v=42`, `style.css?v=29`, `/orders` → `/#orders`, `/docs` 404, `/api` 401 without PIN, container healthy | 662 |
+| 12 Dec 2026 | `fix/qa-pass3-dec12` → `main` | PR #64 merge | CI passed (pytest + compose); merged on the owner's ask; VPS switched back to `main` and rebuilt | 662 (local and CI) |

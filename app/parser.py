@@ -103,17 +103,30 @@ for _m, _ws in enumerate([["january", "jan", "janvari", "janwari"], ["february",
 def _day_of_month(toks, i):
     """'3 tarikh', '15 tareekh', '3 december', 'teen tarikh ko' -> (date, label, tokens used) or None."""
     v, used = parse_number_at(toks, i)
-    if not isinstance(v, int) or not 1 <= v <= 31 or i + used >= len(toks):
+    if not isinstance(v, int) or i + used >= len(toks):
         return None
     nxt = toks[i + used]
     t = today()
-    try:
-        if nxt in _MONTHS:
-            d = date(t.year, _MONTHS[nxt], v)
-            if d < t:
+    if nxt in _MONTHS and 1 <= v <= 99:
+        # "1 Jan 2020", "32 Dec", "30 Feb": still a date said (never an item line), but not a day
+        # the order can go, so the date is None and Delivery is asked (QA report 3, BUG-08)
+        year = toks[i + used + 1] if i + used + 1 < len(toks) else ""
+        year = int(year) if year.isdigit() and len(year) == 4 else None
+        label = f"{v} {toks[i + used]}" + (f" {year}" if year else "")
+        span = used + 1 + (1 if year else 0)
+        try:
+            d = date(year or t.year, _MONTHS[nxt], v)
+        except ValueError:  # "30 february", "32 december"
+            return None, label, span
+        if d < t and not year:
+            try:
                 d = date(t.year + 1, _MONTHS[nxt], v)
-            return d, f"{v} {d.strftime('%b')}", used + 1
-    except ValueError:  # "30 february"
+            except ValueError:  # "29 Feb" with no leap year next
+                return None, label, span
+        if d < t or d > t + timedelta(days=400):  # gone already, or too far ahead to be an order
+            return None, label, span
+        return d, f"{v} {d.strftime('%b')}", span
+    if not 1 <= v <= 31:
         return None
     if nxt in _TARIKH or (nxt in _ORDINAL and toks[i].isdigit()):
         y, m = t.year, t.month
@@ -162,7 +175,8 @@ def parse_date(text: str):
                     ahead = (wd - today().weekday()) % 7 or 7
                     found.append((i, len(ww), today() + timedelta(days=ahead), words[0], w))
     for i, (d, label, used) in date_spans(toks):
-        found.append((i, used, d, label, " ".join(toks[i:i + used])))
+        if d is not None:  # "1 Jan 2020" is no day to send: Delivery is asked
+            found.append((i, used, d, label, " ".join(toks[i:i + used])))
     # "day after tomorrow": the long match wins over the "tomorrow" inside it
     found = [f for f in found if not any(g[1] > f[1] and g[0] <= f[0] and f[0] + f[1] <= g[0] + g[1] for g in found)]
 
@@ -536,9 +550,13 @@ def _split_not(raw):
             break
     if code is None:
         return None
-    q = _read_qty(before, 0)
-    q = q if q and q["end"] <= cut and not _clean_item(before[q["end"]:cut]) else None
-    rest = ([] if q else before[:cut]) + raw[_fix_markers(raw, k):]
+    q, start = None, cut
+    for n in range(cut):  # the quantity said for that item: "Sharma ko 10 carton Lux mat bhejna" too
+        got = _read_qty(before, n)
+        if got and got["end"] <= cut and not _clean_item(before[got["end"]:cut]):
+            q, start = got, n
+            break
+    rest = before[:start] + raw[_fix_markers(raw, k):]
     if q and any(_read_qty(rest, n) for n in range(len(rest))):
         return None  # "10 carton Lux nahi 12": a quantity fix, handled elsewhere
     if not q and any(_read_qty(raw, n) for n in range(cut, len(raw))):
@@ -849,7 +867,8 @@ def extract_rules(text: str, call: bool = False):
     # an item named first and given a quantity later ("Parle-G ... usmein das peti") is one line
     lines = [ln for n, ln in enumerate(lines)
              if ln["qty_values"] or not _already_listed(ln["item_text"].split(), [x for x in lines if x["qty_values"]])]
-    return {"party": party_res, "delivery": parse_date(text), "lines": lines, "two_parties": two_parties}
+    return {"party": party_res, "delivery": parse_date(text), "lines": lines, "two_parties": two_parties,
+            "left_out": list(dict.fromkeys(left_out))}
 
 
 _PACK_UNITS = {"bag", "carton", "packet", "piece", "dozen", "bundle"}

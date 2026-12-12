@@ -10,6 +10,7 @@ noisy shop floors and Hinglish than the browser's recogniser).
 import asyncio
 import glob
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -66,6 +67,24 @@ class AudioError(Exception):
     pass
 
 
+class BadAudio(AudioError):
+    """The file is not audio, or too short to hold a word (QA report 3, BUG-04: was a 502)."""
+
+
+MIN_SECONDS = 0.3
+SILENT_DB = -55.0  # loudest point quieter than this: nothing was said (Sarvam then guesses "Accha.")
+
+
+def loudest_db(path: str):
+    """The loudest point of the file in dB (0 = full scale), or None when ffmpeg cannot tell."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    m = re.search(r"max_volume:\s*(-?[\d.]+|-inf) dB", r.stderr or "")
+    if not m:
+        return None
+    return float("-inf") if m.group(1) == "-inf" else float(m.group(1))
+
+
 class NoCredits(Exception):
     """Sarvam answered 402: the account has no credits left (12 Dec: it ran out the day before
     the finale, and the mic on Android phones silently gave nothing)."""
@@ -87,11 +106,12 @@ def duration_seconds(path: str) -> float:
 def split_audio(src: str, workdir: str):
     """Convert to 16 kHz mono WAV and cut into CHUNK_SECONDS pieces."""
     pattern = os.path.join(workdir, "chunk%03d.wav")
+    # 0.3 s of quiet at the end: a short WhatsApp .ogg note lost its last words ("sabun kal") without it
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-ac", "1", "-ar", "16000",
-                        "-f", "segment", "-segment_time", str(CHUNK_SECONDS), pattern],
+                        "-af", "apad=pad_dur=0.3", "-f", "segment", "-segment_time", str(CHUNK_SECONDS), pattern],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise AudioError("Could not read this audio file")
+        raise BadAudio("Audio bahut chhota ya kharab hai, dobara record karein")
     return sorted(glob.glob(os.path.join(workdir, "chunk*.wav")))
 
 
@@ -131,6 +151,11 @@ async def transcribe_file(src: str) -> dict:
     secs = await asyncio.to_thread(duration_seconds, src)  # ffprobe/ffmpeg must not block the server
     if secs > MAX_SECONDS:
         raise AudioError("Recording is longer than 10 minutes")
+    if secs < MIN_SECONDS:  # not audio at all (ffprobe gives 0), or a tap of a few milliseconds
+        raise BadAudio("Audio bahut chhota ya kharab hai, dobara record karein")
+    loud = await asyncio.to_thread(loudest_db, src)
+    if loud is not None and loud < SILENT_DB:  # pure silence: never sent, so nothing is made up
+        return {"transcript": "", "chunks": 0, "seconds": round(secs, 1), "silent": True}
     workdir = tempfile.mkdtemp(prefix="bko_")
     try:
         chunks = await asyncio.to_thread(split_audio, src, workdir)

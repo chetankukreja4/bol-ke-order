@@ -16,9 +16,9 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=28">
+<link rel="stylesheet" href="/static/style.css?v=29">
 </head>
-<body>
+<body class="locked">
 <header class="top no-print">
   <a class="brand" href="#order" id="goHome"><span class="brandmark" aria-hidden="true">b.</span><span>Bol-ke-Order</span></a>
   <div class="top-right">
@@ -197,6 +197,7 @@
       <button data-f="today">Aaj jaana</button>
       <button data-f="confirmed">Pending</button>
       <button data-f="dispatched">Dispatched</button>
+      <button data-f="cancelled">Cancelled</button>
     </div>
     <div id="orders" class="list"></div>
   </section>
@@ -216,6 +217,12 @@
         <span class="mic-hint">"ABC ka maal gaya, rickshaw se" · "Order 6 truck se gaya"</span>
       </button>
       <div id="dispatchBox" class="dispatch hidden" aria-live="polite"></div>
+      <details class="samples-box" id="dsTypedBox">
+        <summary>⌨ Likh kar dispatch karo <small>(mic na chale to)</small></summary>
+        <label class="fieldlabel" for="dsTyped">Dispatch likho</label>
+        <textarea id="dsTyped" rows="2" placeholder="ABC ka maal gaya, rickshaw se"></textarea>
+        <div class="actions"><button id="dsTypedGo" class="btn" type="button">Samjho →</button></div>
+      </details>
     </section>
     <section class="card panel">
       <h3>Jaana baaki <span class="count" id="pendingCount"></span></h3>
@@ -392,15 +399,15 @@
 <!-- Shop PIN (BKO_PIN on the server). A full-page gate, not a browser prompt: a prompt
      closes on any tap outside it and the app shell showed without the PIN. -->
 <div id="pinGate" class="pin-gate hidden" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
-  <form id="pinForm" class="pin-card" autocomplete="off">
+  <form id="pinForm" class="pin-card" autocomplete="off" novalidate>
     <h2 id="pinTitle">Shop PIN daalein</h2>
     <p class="fine">Ye app dukaan ke PIN se khulta hai.</p>
-    <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Shop PIN" required>
+    <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" aria-label="Shop PIN" placeholder="PIN (sirf number)">
     <button id="pinGo" class="btn" type="submit">Kholo</button>
     <p id="pinMsg" class="pin-msg" role="alert"></p>
   </form>
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=41"></script>
+<script src="/static/app.js?v=42"></script>
 </body>
 </html>

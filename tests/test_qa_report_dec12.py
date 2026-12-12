@@ -93,7 +93,9 @@ BASE = "ABC ko 2 carton Lux, 1 carton Fortune tel, 2 carton Tide, 1 carton Parle
     ("Do Tide nahi, Surf Excel chahiye",
      [("SP01", 2), ("OL01", 1), ("DT01", 2), ("BS01", 1), ("GH01", 1)], "Tide ki jagah Surf Excel, 2 carton."),
     ("Paanch kilo cheeni add karo aur phir do kilo aur add kar do",
-     [("SP01", 2), ("OL01", 1), ("DT02", 2), ("BS01", 1), ("GH01", 1), ("SG01", 7)], "Jod diya: 7 kg Sugar."),
+     [("SP01", 2), ("OL01", 1), ("DT02", 2), ("BS01", 1), ("GH01", 1), ("SG01", 7)],
+     # Sugar is billed in bags: kilos would leave the order out of Tally, so it asks (QA report 3, BUG-03)
+     "Jod diya: 7 kg Sugar. Sugar 7 kg bola, par bill bag mein banta hai. Kitne bag likhun?"),
     ("Ek carton Parle-G hata do",
      [("SP01", 2), ("OL01", 1), ("DT02", 2), ("GH01", 1)], "Parle-G Biscuit hata diya."),
     ("Jo sabun add kiya tha usko hata kar Dettol laga do",
@@ -105,7 +107,8 @@ def test_level5_changes(said, want, say):
     d, action = answer(build_draft(BASE), said)
     assert action == "updated"
     assert _codes(d) == want
-    assert d["say"] == f"{say} Sahi hai? Haan pakka bolein."  # only the change, not the whole order
+    want_say = say if say.endswith("?") else f"{say} Sahi hai? Haan pakka bolein."
+    assert d["say"] == want_say  # only the change, not the whole order
 
 
 def test_taking_some_off_keeps_the_rest():

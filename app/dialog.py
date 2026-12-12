@@ -132,6 +132,10 @@ def build_draft(transcript: str, call: bool = False):
     if not draft["lines"]:
         draft["notice"] = "unclear"
     finish(draft)
+    if not draft["lines"] and data.get("left_out"):  # "10 carton Lux mat bhejna" and nothing else
+        names = ", ".join(_short(ITEMS_BY_CODE[c]["name"]) for c in data["left_out"] if c in ITEMS_BY_CODE)
+        draft["say"] = f"{names} nahi bhejna, samajh gaya. Order mein koi item nahi bacha. Kya bhejna hai, bolein."
+        return draft
     if merged and not call:  # a call repeats things back; a spoken order said twice may mean double
         ln = merged[0]
         q = _num_text(ln["qty"])
@@ -139,6 +143,19 @@ def build_draft(transcript: str, call: bool = False):
                 f"{_num_text(ln['qty'] * 2)} chahiye to '{_short(ln['item']['name'])} {_num_text(ln['qty'] * 2)} kar do' bolein.")
         draft["repeat_note"] = " ".join(note.split())
         draft["say"] = f"{draft['repeat_note']} {draft['say']}"
+    elif not call:  # "2 carton Lux aur 3 carton Lux": two lines kept, and said so (QA report 3, BUG-18)
+        twice = [ln for ln in draft["lines"] if ln["item"] and ln["qty"] is not None and sum(
+            1 for o in draft["lines"] if o["item"] and o["item"]["code"] == ln["item"]["code"]) > 1]
+        if twice:
+            name = _short(twice[0]["item"]["name"])
+            same = [ln for ln in twice if ln["item"]["code"] == twice[0]["item"]["code"]]
+            said = " aur ".join(f"{_num_text(ln['qty'])} {ln['unit'] or ''}".strip() for ln in same)
+            total = _num_text(sum(ln["qty"] for ln in same))
+            unit = same[0]["unit"] if all(ln["unit"] == same[0]["unit"] for ln in same) else ""
+            note = (f"{name} do baar suna: {said}. Dono line rakhi, kul {total} {unit or ''}. "
+                    f"Ek hi chahiye to us line par Hatao dabayein.")
+            draft["repeat_note"] = " ".join(note.split())
+            draft["say"] = f"{draft['repeat_note']} {draft['say']}"
     return draft
 
 
@@ -180,9 +197,20 @@ def next_question(d):
         if _too_big(ln):
             return {"type": "qty", "line_id": ln["id"], "options": [],
                     "text": f"{_short(ln['item']['name'])} {_fmt_qty(ln['qty'])}? Ye bahut zyada hai. Sahi quantity bolein."}
+        want = _bill_unit(ln)
+        if want:  # "2 kilo Lux" when Lux is billed in cartons: Tally/Busy would leave the whole order out
+            return {"type": "qty", "line_id": ln["id"], "options": [], "unit_to": want,
+                    "text": f"{_short(ln['item']['name'])} {_fmt_qty(ln['qty'])} {ln['unit']} bola, par bill "
+                            f"{want} mein banta hai. Kitne {want} likhun?"}
     if not d["delivery"]:
         return {"type": "date", "line_id": None, "options": [], "text": "Delivery kab? Aaj, kal ya parso?"}
     return None
+
+
+def _bill_unit(ln):
+    """The item's own unit when the line was said in another one (QA report 3, BUG-03), else None."""
+    want = ITEMS_BY_CODE.get((ln.get("item") or {}).get("code"), {}).get("unit")
+    return want if want and ln.get("unit") and ln["unit"] != want else None
 
 
 def readback(d):
@@ -215,6 +243,20 @@ def finish(d):
 
 
 # ---------------------------------------------------------------- answers
+_PACK_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|g|gm|l|ltr|ml)\b", re.I)
+_PACK_SAID = {"kg": r"(kg|kilo|kilos|kgs)", "g": r"(g|gm|gram|grams)", "gm": r"(g|gm|gram|grams)",
+              "l": r"(l|ltr|litre|liter|litres)", "ltr": r"(l|ltr|litre|liter|litres)", "ml": r"(ml)"}
+
+
+def _without_name(text, name):
+    """An answer minus the item's own name and its pack size: "Fortune Refined Oil 1L" or
+    "toor dal 30 kilo wala, 3 bag" keeps only "3 bag"."""
+    out = re.sub(re.escape(name), " ", text, flags=re.I)
+    for num, unit in _PACK_RE.findall(name):
+        out = re.sub(rf"(?<![\d.]){re.escape(num)}\s*{_PACK_SAID[unit.lower()]}\b", " ", out, flags=re.I)
+    return out
+
+
 def _line(d, line_id):
     return next((l for l in d["lines"] if l["id"] == line_id), None)
 
@@ -580,7 +622,8 @@ def _answer(d, text: str):
                 line["learn"] = line["item_text"]  # learned only if the order is then confirmed and saved
             line["item"], line["match"], line["options"] = item_option(pick["code"]), "ok", []
             line["unit"] = line["unit"] or ITEMS_BY_CODE[pick["code"]]["unit"]
-            nums = [] if option_number(text) is not None else stated_quantities(text)  # "1" = first option
+            # "1" = first option; a tapped "Toor Dal 30kg" is the item, never 30 bag (QA report 3, BUG-01)
+            nums = [] if option_number(text) is not None else stated_quantities(_without_name(text, pick["name"]))
             if nums:  # "Lux, 12 carton"
                 _set_qty(line, nums)
             _refresh_line(line)
@@ -595,6 +638,8 @@ def _answer(d, text: str):
         if other:  # "Lux kitna?" answered "do kilo moong dal": a new line, never 2 Lux
             nums = []
         if nums and line:
+            if _bill_unit(line) and not line["qty_alts"]:  # "Kitne carton likhun?" "3": 3 carton
+                line["unit"] = _bill_unit(line)
             _set_qty(line, nums if len(set(nums)) > 1 else [nums[0]])
             d["last_line_id"] = line["id"]
             handled = True

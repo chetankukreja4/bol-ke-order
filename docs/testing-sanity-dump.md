@@ -171,3 +171,5 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `docs/deck-and-deploy-66` → `main` | 5f9cc80 (PR #67) | CI passed (pytest, compose); merged on the owner's ask. Docs only (deck, text PDF script), so no VPS rebuild needed | 693 |
 | 12 Dec 2026 | `fix/final-audit-v3` | 09c8716 | pushed, PR #68; CI passed (pytest, compose) | 695 |
 | 12 Dec 2026 | `main` | 1fdbf4b (PR #68) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=48`, `style.css?v=33`, 3 Poochho chips on the page; in the container (208 items) "rooh afza" / "fevicol sh" unknown, "colget" → Colgate, "britania" → the two Britannia items | 695 |
+| 12 Dec 2026 | `feat/voice-partial-dispatch` | pushed, PR #69; CI passed (pytest, compose) | | 701 |
+| 12 Dec 2026 | `main` | 1807e3b (PR #69) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=49`, `style.css?v=34`, "Under the hood" on the page; in the container `dispatch_parts` reads "Order 4 mein se 5 carton Lux auto se gaya" as 5 of the Lux line, "Order 6 gaya" as no part (live data not touched) | 701 |

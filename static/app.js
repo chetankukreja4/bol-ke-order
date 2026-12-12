@@ -1600,6 +1600,17 @@ async function init() {
   $('samples').innerHTML = (c.test_phrases || []).map((p, i) => `<button class="chip" data-i="${i}">${esc(p.text)}</button>`).join('');
   $('samplesCount').textContent = (c.test_phrases || []).length || '';
   $('samples').querySelectorAll('.chip').forEach((b) => b.onclick = () => { state.source = 'typed'; showTranscript(c.test_phrases[b.dataset.i].text, false); });
+  // Bol-ke-Poochho chips: the same answer as asking aloud
+  document.querySelectorAll('[data-ask]').forEach((b) => b.onclick = async () => {
+    try {
+      const d = await post('/api/parse', { text: b.dataset.ask, source: 'typed' });
+      if (!d.answer) return;
+      showAnswer(d.answer.text);
+      $('askAnswer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {
+      toast(e.network ? 'Network nahi hai, dobara try karein' : e.message);
+    }
+  });
 
   bindMic($('micOrder'), { onInterim: (t) => ($('liveText').textContent = t), onResult: (r) => { $('liveText').textContent = ''; handleCaptured(r, 'mic'); } });
   answerMic = bindMic($('micAnswer'), { onInterim: (t) => ($('answerLive').textContent = t), onResult: (r) => {

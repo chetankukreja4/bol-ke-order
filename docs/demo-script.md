@@ -89,7 +89,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 ## Jury ke sawaal (chhote jawab)
 
 - **Shor mein?** Hold-to-talk, read-back har line ka; samajh na aaye to "Awaaz saaf nahi aayi, dobara bolein". Phone mic shor mein abhi poora test nahi hua — sach bolo.
-- **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 524 automated tests har change pe chalte hain.
+- **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 695 automated tests har change pe chalte hain.
 - **Call recording?** Upload ho sakti hai (WhatsApp voice note, call); customer ki consent zaroori, app yaad dilata hai.
 - **Busy ke alawa?** Excel template se list, CSV export; Busy pehla kyunki pilot dukaan Busy pe hai.
 - **Data kahan?** Dukaan ke apne server/laptop pe SQLite; PIN ke peeche; backup/restore Pilot tab se.

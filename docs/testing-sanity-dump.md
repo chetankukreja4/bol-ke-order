@@ -124,6 +124,7 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/finale-checks-dec12` | not committed | **693 passed** | Busy and Tally bill files counted apart; CSV buttons renamed |
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | on c1e0e58, not committed | **693 passed** | finale deck updated (13 slides); docs only |
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | on 67104ff, not committed | **693 passed** | plain-text deck PDF rebuilt by the new `scripts/deck_text_pdf.py` |
+| 12 Dec 2026 | `fix/final-audit-v3` | on 5f9cc80, not committed | **695 passed** | Master Audit v3: off-list suggestions, later orders in "aaj kitne baaki", chips, pill, checkbox (+2 tests) |
 
 ## Push log (every push, PR, merge, deploy)
 

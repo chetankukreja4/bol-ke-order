@@ -122,6 +122,8 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/finale-checks-dec12` | on c334c30, not committed | **679 passed** | dispatch box fix, word-order match fix, new test |
 | 12 Dec 2026 | `fix/finale-checks-dec12` | not committed | **693 passed** | PDF ideas: kirana list, Poochho, mic/voice fixes, draft restore |
 | 12 Dec 2026 | `fix/finale-checks-dec12` | not committed | **693 passed** | Busy and Tally bill files counted apart; CSV buttons renamed |
+| 12 Dec 2026 | `docs/deck-and-deploy-66` | on c1e0e58, not committed | **693 passed** | finale deck updated (13 slides); docs only |
+| 12 Dec 2026 | `docs/deck-and-deploy-66` | on 67104ff, not committed | **693 passed** | plain-text deck PDF rebuilt by the new `scripts/deck_text_pdf.py` |
 
 ## Push log (every push, PR, merge, deploy)
 
@@ -133,3 +135,7 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/qa-pass3-dec12` → `main` | PR #64 merge | CI passed (pytest + compose); merged on the owner's ask; VPS switched back to `main` and rebuilt | 662 (local and CI) |
 | 12 Dec 2026 | `fix/qa-pass4-dec12` | 543f93b | pushed, PR #65 opened; CI passed (pytest + compose) | 678 |
 | 12 Dec 2026 | `fix/qa-pass4-dec12` → `main` | PR #65 merge | merged on the owner's ask; VPS pulled `main` and rebuilt | 678 (local and CI) |
+
+| 12 Dec 2026 | `fix/finale-checks-dec12` | 90d242b | pushed, PR #66 opened; CI passed (pytest, compose) | 693 |
+| 12 Dec 2026 | `main` | c1e0e58 (PR #66) | merged and **deployed to the VPS**. Live check: `/healthz` ok, `app.js?v=47`, `style.css?v=32`, new Busy/Tally buttons and "Aaj ki sheet (Excel)", 208 items, `tally_billed` columns, sample order/question in the container | 693 |
+| 12 Dec 2026 | `docs/deck-and-deploy-66` | (this branch) | pushed, one PR for the deck update and the PR 66 deploy notes (owner asked for both together) | 693 |

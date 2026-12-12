@@ -86,7 +86,7 @@ def test_todays_busy_csv_has_every_order_of_the_day_except_cancelled():
     client.post(f"/api/orders/{b['id']}/cancel")
     rows = list(csv.reader(io.StringIO(client.get("/api/orders.csv?day=today").text)))
     ids = {r[0] for r in rows[1:]}
-    assert rows[0][0] == "order_id" and str(a["id"]) in ids and str(b["id"]) not in ids
+    assert rows[0][0].lstrip("\ufeff") == "order_id" and str(a["id"]) in ids and str(b["id"]) not in ids
 
 
 # 8 ---------------------------------------------------------------- keyterms follow real orders

@@ -20,6 +20,11 @@ _PHONE_RE = re.compile(r"\+?\d[\d\s-]{8,}\d")
 _GENERIC = {"speaker", "speakers", "person", "caller", "receiver", "me", "you", "i", "mai", "main",
             "customer", "client", "shop", "shopkeeper", "dukaan", "dukandar", "owner", "staff",
             "agent", "user", "unknown", "other", "s1", "s2", "a", "b"}
+# A copied WhatsApp message: "[12/12/2026, 10:35:20 AM] Sharma Traders (+91 98111 22333): text"
+# (iPhone) or "12/12/26, 10:35 am - Sharma Traders: text" (Android). QA report 3, 12 Dec: the date,
+# time and phone digits used to become five "12 ?", "2026 ?" lines.
+_WA_RE = re.compile(r"^\s*\[?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?"
+                    r"(?:\s*[ap]\.?\s?m\.?)?\s*\]?\s*[-–—]?\s*([^:]{1,60}?)\s*:\s+(.*)$", re.I)
 # Header lines some apps add.
 _HEADER_RE = re.compile(r"^(call\s+(transcript|summary|recording|notes?)|transcript|summary|"
                         r"(incoming|outgoing|missed)\s+call|duration\b.*|\d{1,2}\s+\w{3,9}\s+\d{4}.*|"
@@ -57,6 +62,8 @@ def _keep_name(label: str):
 def looks_like_transcript(text: str) -> bool:
     """True when the text has the timestamps or speaker labels of a call transcript."""
     lines = [l for l in text.splitlines() if l.strip()]
+    if any(_WA_RE.match(l) for l in lines):
+        return True
     if len(lines) < 2:
         return False
     marked = sum(1 for l in lines if _TIME_RE.search(l) or _INLINE_LABEL_RE.match(l) and _is_label(_INLINE_LABEL_RE.match(l).group(1)))
@@ -68,6 +75,17 @@ def clean_transcript(text: str) -> dict:
     names, parts, turns = [], [], 0
     for raw in text.replace("\r", "").split("\n"):
         line = raw.strip().strip("‎‏")
+        wa = _WA_RE.match(line)
+        if wa:  # a WhatsApp message: the sender often names the party; the phone number never counts
+            sender = _PHONE_RE.sub(" ", wa.group(1)).replace("(", " ").replace(")", " ").strip(" -")
+            turns += 1
+            n = _keep_name(sender) if sender else None
+            if n and n not in names:
+                names.append(n)
+            line = _PHONE_RE.sub(" ", wa.group(2)).strip()
+            if line:
+                parts.append(line.rstrip(" ,"))
+            continue
         if not line or _HEADER_RE.match(line):
             continue
         had_time = bool(_TIME_RE.search(line))

@@ -10,6 +10,7 @@ import ipaddress
 import time
 import io
 import json
+import math
 import os
 import re
 import tempfile
@@ -36,7 +37,7 @@ _load_dotenv()
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
@@ -190,8 +191,10 @@ def login(body: PinIn, request: Request):
         _login_fails.pop(k, None)  # old entries go, so the table never grows without end
     recent = [t for t in _login_fails.get(who, []) if now - t < LOGIN_WINDOW]
     _login_fails[who] = recent
-    if pin and len(recent) >= LOGIN_TRIES:
-        raise HTTPException(429, "Bahut galat PIN. 10 minute baad try karein")
+    if pin and len(recent) >= LOGIN_TRIES:  # the phone shows the time left (QA report 3, BUG-09)
+        wait = max(1, math.ceil(LOGIN_WINDOW - (now - recent[-LOGIN_TRIES])))
+        raise HTTPException(429, f"Bahut galat PIN. {math.ceil(wait / 60)} minute baad try karein",
+                            headers={"Retry-After": str(wait)})
     if pin and not _same(body.pin.strip(), pin):
         recent.append(now)
         raise HTTPException(401, "PIN galat hai")
@@ -292,6 +295,8 @@ async def transcribe(request: Request, file: UploadFile = File(...)):
     except stt.NoCredits as e:  # the phone switches to its own recogniser and says so
         print("WARNING: Sarvam speech-to-text: no credits (402)", flush=True)
         return JSONResponse({"error": "no_credits", "message": str(e)}, status_code=503)
+    except stt.BadAudio as e:  # not audio, or too short: sending it again will not help
+        return JSONResponse({"error": "bad_audio", "message": str(e)}, status_code=422)
     except stt.AudioError as e:
         return JSONResponse({"error": "audio", "message": str(e)}, status_code=502)
     finally:
@@ -698,6 +703,9 @@ def orders():
     return db.list_orders_for_ui()
 
 
+BOM = "\ufeff"  # Excel on Windows reads the CSV as UTF-8 only with this mark (QA report 3, BUG-21)
+
+
 def safe_cell(v):
     """A name like '=HYPERLINK(...)' would run as a formula when the CSV opens in Excel."""
     return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
@@ -705,6 +713,7 @@ def safe_cell(v):
 
 def _csv(rows):
     buf = io.StringIO()
+    buf.write(BOM)
     w = csv.writer(buf)
     w.writerow(["order_id", "party", "item_code", "item_name", "quantity", "unit", "delivery_date", "status"])
     for o in rows:
@@ -955,6 +964,7 @@ MAX_RESTORE = 50 * 1024 * 1024  # a real backup is well under 1 MB
 
 def _csv_reply(header, rows, name):
     buf = io.StringIO()
+    buf.write(BOM)
     w = csv.writer(buf)
     w.writerow(header)
     for r in rows:
@@ -1020,6 +1030,7 @@ def pilot_baseline(body: BaselineIn):
 @app.get("/api/pilot.csv")
 def pilot_csv():
     buf = io.StringIO()
+    buf.write(BOM)
     csv.writer(buf).writerows([safe_cell(v) for v in r] for r in pilot.csv_rows(db.list_orders(100000)))
     buf.seek(0)
     return StreamingResponse(buf, media_type="text/csv",
@@ -1363,6 +1374,16 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def other_page(path: str):
+    """A typed or shared link like /orders opens that page of the app (#orders), not a bare JSON
+    404 (QA report 3, BUG-14)."""
+    tab = path.strip("/")
+    if tab not in {"order", "orders", "dispatch", "items", "reports", "pilot"}:
+        raise HTTPException(404, "Not Found")  # /docs, /api/..., anything else: still a plain 404
+    return RedirectResponse("/#" + tab, status_code=302)
 
 
 _forget_bad_learned()  # at start: wrong learned words left by older code

@@ -88,7 +88,7 @@ def test_pilot_csv_and_baseline():
     assert client.get("/api/pilot").json()["baseline"] == [120, 200]
     assert client.put("/api/pilot/baseline", json={"seconds": [0]}).status_code == 400
     r = client.get("/api/pilot.csv")
-    assert r.text.splitlines()[0].startswith("id,created_at,party")
+    assert r.text.lstrip("\ufeff").splitlines()[0].startswith("id,created_at,party")
 
 
 def test_clock_starts_when_capture_started():

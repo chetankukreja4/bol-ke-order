@@ -46,6 +46,8 @@ function askPin() {
       ev.preventDefault();
       const pin = input.value.trim();
       if (!pin) { msg.textContent = 'PIN daalein'; return; }
+      // a typo that cannot be the PIN never uses up one of the 5 tries (QA report 3, BUG-09)
+      if (!/^\d{4,12}$/.test(pin)) { msg.textContent = 'PIN sirf number hota hai (4 se 12 ank)'; input.value = ''; input.focus(); return; }
       go.disabled = true;
       try {
         const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
@@ -58,12 +60,25 @@ function askPin() {
         }
         const d = await r.json().catch(() => ({}));
         msg.textContent = d.detail || 'PIN galat hai';
+        const wait = Number(r.headers.get('Retry-After')) || 0;
+        if (r.status === 429 && wait > 0) { // too many wrong tries: show the time left, keep the button off
+          const until = Date.now() + wait * 1000;
+          const tick = () => {
+            const left = Math.ceil((until - Date.now()) / 1000);
+            if (left <= 0) { msg.textContent = 'Ab dobara PIN daalein'; go.disabled = false; return; }
+            msg.textContent = `Bahut galat PIN. ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} baad try karein`;
+            setTimeout(tick, 1000);
+          };
+          tick();
+          input.value = '';
+          return;
+        }
         input.value = '';
         input.focus();
       } catch (_) {
         msg.textContent = 'Network nahi hai, dobara try karein';
       } finally {
-        go.disabled = false;
+        go.disabled = /baad try karein$/.test(msg.textContent); // stays off while the wait runs
       }
     };
   });
@@ -77,6 +92,7 @@ function toast(msg, ms = 3000) {
 }
 
 // One way to write a date everywhere: "30 Nov" on screen, "30 Nov 2026" on the parchi.
+const SHOP_TZ = 'Asia/Kolkata'; // the shop's clock on every phone, even one set to another zone (QA report 3, BUG-10)
 const shortDate = (d) => d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
 const longDate = (d) => d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
@@ -220,7 +236,7 @@ function sttDown(e) {
 const blobExt = (type) => (/mp4|aac|m4a/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm');
 
 // Starts capture (+ a recording kept for retries).
-function startCapture({ onInterim, onAutoStop }) {
+function startCapture({ onInterim, onAutoStop, onFail }) {
   const engine = micEngine();
   const ctl = { finals: [], conf: [], interim: '', blob: null, autoStop: false, prompted: false, stopping: false,
     heard: false, engine };
@@ -285,7 +301,10 @@ function startCapture({ onInterim, onAutoStop }) {
       recorder.start();
       watchLevel(s);
       if (engine !== 'browser' && !ctl.heard) onInterim && onInterim('🎙 Boliye…');
-    }).catch(() => toast('Mic permission chahiye'));
+    }).catch(() => { // no mic or no permission: the button goes back to idle (QA report 3, BUG-05)
+      toast('Mic permission chahiye. Mic nahi hai to order type karein.');
+      ctl.failed = true; onFail && onFail();
+    });
   }
 
   if (useSR) {
@@ -308,7 +327,12 @@ function startCapture({ onInterim, onAutoStop }) {
         quietTimer = setTimeout(() => ctl.finals.length && !ctl.stopping && onAutoStop && onAutoStop(), 1800);
       }
     };
-    rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Mic permission chahiye'); };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'audio-capture') {
+        toast('Mic permission chahiye. Mic nahi hai to order type karein.');
+        ctl.failed = true; onFail && onFail();
+      }
+    };
     rec.onend = () => { if (!ctl.stopping) { try { rec.start(); } catch (_) {} } }; // Chrome stops on pauses
     try { rec.start(); } catch (_) {}
   }
@@ -368,7 +392,7 @@ function bindMic(btn, { onInterim, onResult }) {
   const setHint = (t) => { if (hint) hint.textContent = t; };
   const begin = (m) => {
     stopSpeaking(); // pressing the mic stops the app talking
-    ctl = startCapture({ onInterim, onAutoStop: finish });
+    ctl = startCapture({ onInterim, onAutoStop: finish, onFail: () => cancel() });
     setMode(m);
     btn.classList.add('listening');
   };
@@ -389,6 +413,7 @@ function bindMic(btn, { onInterim, onResult }) {
     btn.classList.remove('listening', 'locked');
     setHint(hintText);
     const res = await c.stop();
+    if (c.failed) { if (onInterim) onInterim(''); return; } // the mic never opened: nothing to show
     // Nothing was said (a touch while scrolling, a lock left on): end quietly. Before, this showed
     // "Awaaz saaf nahi aayi" and said it out loud, minutes later on the 5-minute cap.
     if (!res.text && !c.heard && (c.meter || c.engine === 'browser')) {
@@ -508,6 +533,7 @@ function showTranscript(text, unclear, statusMsg) {
     st.className = 'status info'; st.textContent = statusMsg || 'Samajh raha hoon…';
   }
   const audio = $('trAudio');
+  if (audio.src.startsWith('blob:')) URL.revokeObjectURL(audio.src); // the last recording, no longer shown (BUG-28)
   if (state.blob) { audio.src = URL.createObjectURL(state.blob); audio.classList.remove('hidden'); } else audio.classList.add('hidden');
   $('trRetry').classList.toggle('hidden', !(state.blob && state.cfg?.server_stt));
   clearTimeout(state.autoTimer);
@@ -532,7 +558,8 @@ async function sendRecording() {
     else if (e.data?.error === 'no_credits') { sttDown(e); st.textContent = 'Sarvam ke credits khatam: recording ka text abhi nahi ban sakta. Order bol ke (phone ka recogniser) ya likh ke dein.'; }
     else if (e.network) st.textContent = 'Network nahi hai. Recording rakhi hai — "Send again" dabayein.';
     else st.textContent = e.message;
-    $('trRetry').classList.toggle('hidden', !state.blob);
+    // a file that is not audio, too short, empty or the wrong type fails the same way again: no "Send again"
+    $('trRetry').classList.toggle('hidden', !state.blob || [400, 413, 422].includes(e.status));
   }
 }
 
@@ -678,7 +705,7 @@ function renderDone(viewOnly) {
   $('dnNew').onclick = viewOnly ? () => show('orders') : () => { state.draft = null; state.blob = null; state.startedAt = null; show('order'); };
   const part = o.part_sent || o.short_closed_at; // part of it went: show what went and what is left
   const rows = o.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}<br><small>${esc(l.code)}</small></td><td><b>${esc(l.qty)}</b> ${esc(l.unit)}${part ? `<br><small>${esc(l.sent)} gaya · <b>${esc(l.left)} ${o.short_closed_at ? 'nahi gaya' : 'baaki'}</b></small>` : ''}</td></tr>`).join('');
-    const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const created = new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: SHOP_TZ });
   const gone = o.status === 'cancelled' ? '<div class="void">CANCELLED · ye maal mat bhejo</div>' : '';
   const practice = o.stats?.test ? '<div class="void practice">PRACTICE ORDER · asli nahi</div>' : '';
   $('parchi').innerHTML = `${gone}${practice}<h2>PARCHI #${o.id}</h2>
@@ -1078,8 +1105,10 @@ function renderOrders() {
   const pend = state.orders.filter((o) => o.status === 'confirmed');
   const late = pend.filter((o) => o.delivery_date < today).length, due = pend.filter((o) => o.delivery_date === today).length;
   $('ordCounts').innerHTML = `${late ? `<b class="late">Late ${late}</b> · ` : ''}Aaj ${due} · Pending ${pend.length}`;
-  const q = ($('ordSearch').value || '').trim().toLowerCase().replace(/^#/, '');
-  if (q) rows = rows.filter((o) => String(o.id) === q || o.party.toLowerCase().includes(q) || o.lines.some((l) => l.name.toLowerCase().includes(q) || l.code.toLowerCase() === q));
+  const raw = ($('ordSearch').value || '').trim().toLowerCase();
+  const q = raw.replace(/^#/, '');
+  if (/^#\d+$/.test(raw)) rows = rows.filter((o) => String(o.id) === q); // "#5" = order 5, not "25kg"
+  else if (q) rows = rows.filter((o) => String(o.id) === q || o.party.toLowerCase().includes(q) || o.lines.some((l) => l.name.toLowerCase().includes(q) || l.code.toLowerCase() === q));
   box.innerHTML = rows.length ? rows.map((o) => `<button class="row-card" data-id="${o.id}">
       <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(shortDate(o.delivery_date))}</small></div>
       ${badge(o)}</button>`).join('') : empty(f === 'all' ? 'Abhi koi order nahi. Home par order bolo.' : 'Is list mein koi order nahi.');
@@ -1333,7 +1362,7 @@ function openItem(item) {
   $('fErr').classList.add('hidden');
   $('itemDelete').classList.toggle('hidden', !item);
   $('itemDlg').showModal();
-  (item ? $('fName') : $('fName')).focus();
+  (item ? $('fName') : $('fCode')).focus(); // a new item starts with its code
 }
 
 // ------------------------------------------------------------ teach the app
@@ -1441,10 +1470,11 @@ function toggleMic() {
 async function init() {
   initTheme();
   try { state.cfg = await api('/api/config'); } catch (_) { state.cfg = { test_phrases: [] }; }
+  document.body.classList.remove('locked'); // the page starts hidden until the PIN (if any) is in (BUG-15)
   const c = state.cfg;
   $('pills').innerHTML = [
     micPill(),
-    c.server_stt ? '<span class="pill">Uploads: on</span>' : '<span class="pill off" title="' + esc(c.stt_message) + '">Speech key not set</span>',
+    c.server_stt ? '<span class="pill pill-static" title="Call recording upload chalta hai">Uploads: on</span>' : '<span class="pill off" title="' + esc(c.stt_message) + '">Speech key not set</span>',
   ].join('');
   $('pills').querySelector('[data-mic]')?.addEventListener('click', toggleMic);
   $('samples').innerHTML = (c.test_phrases || []).map((p, i) => `<button class="chip" data-i="${i}">${esc(p.text)}</button>`).join('');
@@ -1456,6 +1486,13 @@ async function init() {
     if (!r.text) { $('answerLive').textContent = ''; return; }
     sendAnswer(r.text);
   } });
+  // mic blocked or broken: the same dispatch, typed (QA report 3, BUG-12)
+  $('dsTypedGo').onclick = () => {
+    const t = $('dsTyped').value.trim();
+    if (!t) return toast('Pehle likhein, jaise "ABC ka maal gaya, rickshaw se"');
+    $('dsTyped').value = '';
+    handleDispatch({ text: t });
+  };
   dispatchMic = bindMic($('micDispatch'), { onInterim: (t) => { $('dispatchBox').classList.remove('hidden'); $('dispatchBox').textContent = t; }, onResult: handleDispatch });
 
   $('fileInput').onchange = (e) => {
@@ -1464,7 +1501,11 @@ async function init() {
     state.source = 'upload';
     sendRecording();
   };
-  $('typedGo').onclick = () => { state.source = 'typed'; showTranscript($('typed').value, false); };
+  $('typedGo').onclick = () => {
+    const t = $('typed').value.trim();
+    if (!t) return toast('Pehle order likhein'); // (QA report 3, BUG-13: an empty box used to hang)
+    state.source = 'typed'; state.blob = null; showTranscript(t, false);
+  };
   $('baseSave').onclick = saveBaseline;
   // Pilot clock: starts when staff begin an order (mic, recording, paste, type, sample).
   const startClock = () => { if (!state.startedAt) state.startedAt = Date.now(); };
@@ -1482,7 +1523,11 @@ async function init() {
   $('trAgain').onclick = () => { clearTimeout(state.autoTimer); show('order'); };
   $('ansGo').onclick = () => { sendAnswer($('ansTyped').value); $('ansTyped').value = ''; };
   $('cfConfirm').onclick = saveOrder;
-  $('cfBack').onclick = () => { state.carry = state.draft?.stats || null; showTranscript(state.draft?.heard || '', false, 'Text theek karein, phir Samjho dabayein.'); clearTimeout(state.autoTimer); };
+  $('cfBack').onclick = () => {
+    // answers and changes made on this screen are lost when the text is read again (QA report 3, BUG-32)
+    const st = state.draft?.stats || {};
+    if ((st.questions || st.corrections) && !confirm('Peeche jaane par yahan diye jawab aur badlaav hat jayenge. Phir bhi peeche jaayein?')) return;
+    state.carry = state.draft?.stats || null; showTranscript(state.draft?.heard || '', false, 'Text theek karein, phir Samjho dabayein.'); clearTimeout(state.autoTimer); };
   $('dnPrint').onclick = () => window.print();
   $('dnNew').onclick = () => { state.draft = null; state.blob = null; state.startedAt = null; show('order'); };
   const openCard = (id, field) => {
@@ -1495,7 +1540,11 @@ async function init() {
   if (navigator.clipboard?.readText) {
     $('pasteClip').classList.remove('hidden');
     $('pasteClip').onclick = async () => {
-      try { $('pasted').value = await navigator.clipboard.readText(); } catch (_) { toast('Clipboard nahi khula. Box mein long-press karke Paste karein.'); }
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (!txt || !txt.trim()) return toast('Clipboard khaali hai. Pehle transcript copy karein.');
+        $('pasted').value = txt;
+      } catch (_) { toast('Clipboard nahi khula. Box mein long-press karke Paste karein.'); }
     };
   }
   $('pasteGo').onclick = () => {
@@ -1526,6 +1575,23 @@ async function init() {
     };
   }
   window.addEventListener('hashchange', route);
+  // Home while on the transcript / confirm / parchi screen: no hashchange (still #order), so go back here
+  document.querySelector('.tab[data-tab="order"]').addEventListener('click', (e) => {
+    if (location.hash !== '#order' || $('screen-order').classList.contains('active')) return;
+    e.preventDefault();
+    if ($('screen-confirm').classList.contains('active') && state.draft?.lines?.length
+        && !confirm('Ye order abhi save nahi hua. Chhod kar naya shuru karein?')) return;
+    clearTimeout(state.autoTimer);
+    show('order');
+  });
   route();
 }
+// A second tap while the first is still on its way does nothing (QA report 3, BUG-22: a double
+// tap on "Samjho" sent the order twice to the server).
+const once = (fn) => { let busy = false; return async (...a) => { if (busy) return; busy = true; try { return await fn(...a); } finally { busy = false; } }; };
+parseTranscript = once(parseTranscript);
+sendAnswer = once(sendAnswer);
+handleDispatch = once(handleDispatch);
+doDispatch = once(doDispatch);
+
 init();

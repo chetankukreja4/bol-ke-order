@@ -487,3 +487,20 @@ body:has(#screen-confirm.active) .toast { bottom: calc(140px + env(safe-area-ins
 body.locked > header, body.locked > nav, body.locked > main { visibility: hidden; }
 
 #cfSay { cursor: pointer; }
+
+/* QA report 3 (12 Dec) */
+@media print { /* a parchi printed while the screen is dark still comes out black on white (BUG-11) */
+  :root, :root[data-theme="dark"] { color-scheme: light; --ink: #111; --muted: #444; --bg: #fff; --card: #fff; --line: #ccc; }
+}
+/* the PIN card scrolls when the keyboard or a landscape phone leaves little height (BUG-16) */
+.pin-gate { overflow-y: auto; align-items: flex-start; }
+.pin-card { margin: auto; }
+/* small phones: the search box and the date get their own full row (BUG-17) */
+.ord-tools, .rp-tools { flex-wrap: wrap; }
+#ordSearch, #rpDay { flex: 1 1 150px; min-width: 150px; }
+/* a status, not a button (BUG-30) */
+.pill.pill-static { background: transparent; border-color: transparent; padding-left: 4px; padding-right: 4px; }
+/* finger-sized controls on touch screens (BUG-27) */
+@media (pointer: coarse) {
+  .seg button, .btn-sm, .btn-xs { min-height: 44px; }
+}

@@ -71,7 +71,7 @@ def test_dispatched_per_vehicle_and_csv():
     assert r["dispatched"]["vehicles"][0]["mode"] == "tempo"
     assert r["items"] == []
     csv = client.get("/api/reports/loading.csv").text
-    assert csv.startswith("item_code,item_name,total")
+    assert csv.lstrip("\ufeff").startswith("item_code,item_name,total")
 
 
 def test_demand_counts_recent_orders():

@@ -139,3 +139,4 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/finale-checks-dec12` | 90d242b | pushed, PR #66 opened; CI passed (pytest, compose) | 693 |
 | 12 Dec 2026 | `main` | c1e0e58 (PR #66) | merged and **deployed to the VPS**. Live check: `/healthz` ok, `app.js?v=47`, `style.css?v=32`, new Busy/Tally buttons and "Aaj ki sheet (Excel)", 208 items, `tally_billed` columns, sample order/question in the container | 693 |
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | (this branch) | pushed, one PR for the deck update and the PR 66 deploy notes (owner asked for both together) | 693 |
+| 12 Dec 2026 | `docs/deck-and-deploy-66` → `main` | 5f9cc80 (PR #67) | CI passed (pytest, compose); merged on the owner's ask. Docs only (deck, text PDF script), so no VPS rebuild needed | 693 |

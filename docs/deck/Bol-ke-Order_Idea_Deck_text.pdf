@@ -22,7 +22,7 @@ BT /F1 11 Tf 56 733 Td (as a bill.) Tj ET
 BT /F1 11 Tf 56 718 Td (Staff speak the order in Hinglish. The app reads it back, asks only what is unclear, and) Tj ET
 BT /F1 11 Tf 56 703 Td (saves only after "haan, pakka".) Tj ET
 BT /F1 11 Tf 56 688 Td (Team: Chetan Kukreja, Yashasvi Bakshi.) Tj ET
-BT /F1 11 Tf 56 673 Td (Live: deltaxtool.online Code: github.com/chetankukreja4/bol-ke-order 695 automated tests -) Tj ET
+BT /F1 11 Tf 56 673 Td (Live: deltaxtool.online Code: github.com/chetankukreja4/bol-ke-order 701 automated tests -) Tj ET
 BT /F1 11 Tf 56 658 Td (no LLM in the order path) Tj ET
 BT /F1 11 Tf 56 643 Td (Bol-ke-Order - Finale deck 13 Dec 2026) Tj ET
 BT /F2 10 Tf 56 610 Td (Slide 2) Tj ET
@@ -117,7 +117,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
 endobj
 9 0 obj
-<< /Length 3882 >>
+<< /Length 3878 >>
 stream
 BT /F1 11 Tf 66 800 Td (retry.) Tj ET
 BT /F2 12 Tf 56 781 Td (No LLM in the order path) Tj ET
@@ -163,59 +163,60 @@ BT /F1 11 Tf 56 132 Td (- Speech: Sarvam speech-to-text for Hindi / English / Hi
 BT /F1 11 Tf 66 117 Td (and typing as fallbacks.) Tj ET
 BT /F1 11 Tf 56 102 Td (- Read-back in the Sarvam "ritu" Hindi voice; fixed sentences are made once and reused, so) Tj ET
 BT /F1 11 Tf 66 87 Td (only the changing part is paid for. A free local voice \(Piper\) if Sarvam fails.) Tj ET
-BT /F1 11 Tf 56 72 Td (- Dispatch with partial dispatch, balance and same-day Undo; repeat order; reports \(loading) Tj ET
+BT /F1 11 Tf 56 72 Td (- Dispatch, also of part of an order by voice \("Order 5 mein se 2 carton Maggi tempo se) Tj ET
 endstream
 endobj
 10 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 9 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
 endobj
 11 0 obj
-<< /Length 3639 >>
+<< /Length 3768 >>
 stream
-BT /F1 11 Tf 66 800 Td (sheet, late orders, item demand\).) Tj ET
-BT /F1 11 Tf 56 785 Td (- A 208-item kirana list built in; a shop's own list comes from a Busy / Tally export or an) Tj ET
-BT /F1 11 Tf 66 770 Td (Excel sheet.) Tj ET
-BT /F1 11 Tf 56 755 Td (- Orders confirmed offline wait on the phone and are saved later, once. PIN login, lock) Tj ET
-BT /F1 11 Tf 66 740 Td (button.) Tj ET
-BT /F1 11 Tf 56 725 Td (- Live on our own server over HTTPS; also starts with one command \(docker compose up) Tj ET
-BT /F1 11 Tf 66 710 Td (--build\) and no keys. 695 automated tests run on every change.) Tj ET
-BT /F2 12 Tf 56 691 Td (Tested with real shop data) Tj ET
-BT /F1 11 Tf 56 675 Td (- A real wholesaler's Busy item lists: 231 pipe fittings, 90 pumps, and 210 Prakash, Vectus) Tj ET
-BT /F1 11 Tf 66 660 Td (and Plasto pipe and tank items, imported with nothing skipped.) Tj ET
-BT /F1 11 Tf 56 645 Td (- Two real call recordings \(5.5 and 3 minutes\): no party, day, fare or size guessed.) Tj ET
-BT /F1 11 Tf 56 630 Td (- A noisy two-person test call \(2 min 48 s\): about 9 seconds to transcribe; the right items) Tj ET
-BT /F1 11 Tf 66 615 Td (and quantities, the party asked.) Tj ET
-BT /F1 11 Tf 56 600 Td (- 80 real-style Hinglish orders all right after fixes, plus 22 written later as unseen) Tj ET
-BT /F1 11 Tf 66 585 Td (checks, all right.) Tj ET
-BT /F1 11 Tf 56 570 Td (- Four outside QA passes on the live app; every real bug found was fixed and has a test.) Tj ET
-BT /F1 11 Tf 56 555 Td (Not yet done: a full day of real orders in the shop. That is the first step of the launch) Tj ET
-BT /F1 11 Tf 56 540 Td (plan.) Tj ET
-BT /F1 11 Tf 56 525 Td (Bol-ke-Order 7) Tj ET
-BT /F2 10 Tf 56 492 Td (Slide 8) Tj ET
-BT /F1 11 Tf 56 478 Td (Who it is for - Market - Jury pillar 1) Tj ET
-BT /F2 15 Tf 56 459 Td (Start with wholesale shops that take phone orders and bill in) Tj ET
-BT /F2 15 Tf 56 440 Td (Busy or Tally) Tj ET
-BT /F1 11 Tf 56 421 Td (3 shops) Tj ET
-BT /F2 12 Tf 56 402 Td (Pilot \(next\)) Tj ET
-BT /F1 11 Tf 56 386 Td (The wholesaler we interviewed \(he has agreed\) and two more we can reach. Pipes, fittings,) Tj ET
-BT /F1 11 Tf 56 371 Td (tanks, pumps, kirana.) Tj ET
-BT /F1 11 Tf 56 356 Td (~6 lakh) Tj ET
-BT /F2 12 Tf 56 337 Td (Businesses using Busy) Tj ET
-BT /F1 11 Tf 56 321 Td (Busy Infotech says over 6,00,000 businesses in India use Busy for billing and inventory.) Tj ET
-BT /F1 11 Tf 56 306 Td (Tally users are a second pool; we do not quote a count without a source. Not all are) Tj ET
-BT /F1 11 Tf 56 291 Td (wholesalers.) Tj ET
-BT /F1 11 Tf 56 276 Td (~2.5 crore) Tj ET
-BT /F2 12 Tf 56 257 Td (Retail and wholesale traders) Tj ET
-BT /F1 11 Tf 56 241 Td (Traders the Government said would benefit when retail and wholesale trade was brought under) Tj ET
-BT /F1 11 Tf 56 226 Td (MSME in July 2021. The outer limit of who takes orders by phone.) Tj ET
-BT /F2 12 Tf 56 207 Td (Users) Tj ET
-BT /F1 11 Tf 56 191 Td (- Counter staff and owners, aged 22 to 55, standing at a busy counter with background noise.) Tj ET
-BT /F1 11 Tf 56 176 Td (- Kirana, hardware and PVC, pipe and tank, pump and motor wholesalers and distributors.) Tj ET
-BT /F2 12 Tf 56 157 Td (What we do not claim) Tj ET
-BT /F1 11 Tf 56 141 Td (We have not verified how many wholesalers take most orders by phone. The pilot will measure) Tj ET
-BT /F1 11 Tf 56 126 Td (it in real shops before we size the market further.) Tj ET
-BT /F1 11 Tf 56 111 Td (Sources: busy.in/our-journey \(company figure\); Business Standard, 3 Jul 2021, "Centre) Tj ET
-BT /F1 11 Tf 56 96 Td (includes retail and wholesale under MSMEs to benefit 2.5 crore traders" 8) Tj ET
+BT /F1 11 Tf 66 800 Td (gaya": it reads back what stays\), with balance and same-day Undo; repeat order; reports) Tj ET
+BT /F1 11 Tf 66 785 Td (\(loading sheet, late orders, item demand\).) Tj ET
+BT /F1 11 Tf 56 770 Td (- A 208-item kirana list built in; a shop's own list comes from a Busy / Tally export or an) Tj ET
+BT /F1 11 Tf 66 755 Td (Excel sheet.) Tj ET
+BT /F1 11 Tf 56 740 Td (- Orders confirmed offline wait on the phone and are saved later, once. PIN login, lock) Tj ET
+BT /F1 11 Tf 66 725 Td (button.) Tj ET
+BT /F1 11 Tf 56 710 Td (- Live on our own server over HTTPS; also starts with one command \(docker compose up) Tj ET
+BT /F1 11 Tf 66 695 Td (--build\) and no keys. 701 automated tests run on every change.) Tj ET
+BT /F2 12 Tf 56 676 Td (Tested with real shop data) Tj ET
+BT /F1 11 Tf 56 660 Td (- A real wholesaler's Busy item lists: 231 pipe fittings, 90 pumps, and 210 Prakash, Vectus) Tj ET
+BT /F1 11 Tf 66 645 Td (and Plasto pipe and tank items, imported with nothing skipped.) Tj ET
+BT /F1 11 Tf 56 630 Td (- Two real call recordings \(5.5 and 3 minutes\): no party, day, fare or size guessed.) Tj ET
+BT /F1 11 Tf 56 615 Td (- A noisy two-person test call \(2 min 48 s\): about 9 seconds to transcribe; the right items) Tj ET
+BT /F1 11 Tf 66 600 Td (and quantities, the party asked.) Tj ET
+BT /F1 11 Tf 56 585 Td (- 80 real-style Hinglish orders all right after fixes, plus 22 written later as unseen) Tj ET
+BT /F1 11 Tf 66 570 Td (checks, all right.) Tj ET
+BT /F1 11 Tf 56 555 Td (- Four outside QA passes on the live app; every real bug found was fixed and has a test.) Tj ET
+BT /F1 11 Tf 56 540 Td (Not yet done: a full day of real orders in the shop. That is the first step of the launch) Tj ET
+BT /F1 11 Tf 56 525 Td (plan.) Tj ET
+BT /F1 11 Tf 56 510 Td (Bol-ke-Order 7) Tj ET
+BT /F2 10 Tf 56 477 Td (Slide 8) Tj ET
+BT /F1 11 Tf 56 463 Td (Who it is for - Market - Jury pillar 1) Tj ET
+BT /F2 15 Tf 56 444 Td (Start with wholesale shops that take phone orders and bill in) Tj ET
+BT /F2 15 Tf 56 425 Td (Busy or Tally) Tj ET
+BT /F1 11 Tf 56 406 Td (3 shops) Tj ET
+BT /F2 12 Tf 56 387 Td (Pilot \(next\)) Tj ET
+BT /F1 11 Tf 56 371 Td (The wholesaler we interviewed \(he has agreed\) and two more we can reach. Pipes, fittings,) Tj ET
+BT /F1 11 Tf 56 356 Td (tanks, pumps, kirana.) Tj ET
+BT /F1 11 Tf 56 341 Td (~6 lakh) Tj ET
+BT /F2 12 Tf 56 322 Td (Businesses using Busy) Tj ET
+BT /F1 11 Tf 56 306 Td (Busy Infotech says over 6,00,000 businesses in India use Busy for billing and inventory.) Tj ET
+BT /F1 11 Tf 56 291 Td (Tally users are a second pool; we do not quote a count without a source. Not all are) Tj ET
+BT /F1 11 Tf 56 276 Td (wholesalers.) Tj ET
+BT /F1 11 Tf 56 261 Td (~2.5 crore) Tj ET
+BT /F2 12 Tf 56 242 Td (Retail and wholesale traders) Tj ET
+BT /F1 11 Tf 56 226 Td (Traders the Government said would benefit when retail and wholesale trade was brought under) Tj ET
+BT /F1 11 Tf 56 211 Td (MSME in July 2021. The outer limit of who takes orders by phone.) Tj ET
+BT /F2 12 Tf 56 192 Td (Users) Tj ET
+BT /F1 11 Tf 56 176 Td (- Counter staff and owners, aged 22 to 55, standing at a busy counter with background noise.) Tj ET
+BT /F1 11 Tf 56 161 Td (- Kirana, hardware and PVC, pipe and tank, pump and motor wholesalers and distributors.) Tj ET
+BT /F2 12 Tf 56 142 Td (What we do not claim) Tj ET
+BT /F1 11 Tf 56 126 Td (We have not verified how many wholesalers take most orders by phone. The pilot will measure) Tj ET
+BT /F1 11 Tf 56 111 Td (it in real shops before we size the market further.) Tj ET
+BT /F1 11 Tf 56 96 Td (Sources: busy.in/our-journey \(company figure\); Business Standard, 3 Jul 2021, "Centre) Tj ET
+BT /F1 11 Tf 56 81 Td (includes retail and wholesale under MSMEs to benefit 2.5 crore traders" 8) Tj ET
 endstream
 endobj
 12 0 obj
@@ -322,7 +323,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 15 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
 endobj
 17 0 obj
-<< /Length 3465 >>
+<< /Length 3458 >>
 stream
 BT /F2 10 Tf 56 800 Td (Slide 12) Tj ET
 BT /F1 11 Tf 56 786 Td (Go-to-market - How we will know it worked) Tj ET
@@ -362,7 +363,7 @@ BT /F1 11 Tf 56 235 Td (software.) Tj ET
 BT /F1 11 Tf 56 220 Td (- Run the 3-shop pilot and publish the real numbers.) Tj ET
 BT /F1 11 Tf 56 205 Td (- More trades: pharma and electrical distributors, after kirana and PVC / hardware.) Tj ET
 BT /F1 11 Tf 56 190 Td (- More languages and accents once Hinglish works in real shops.) Tj ET
-BT /F1 11 Tf 56 175 Td (- Dispatch of part of an order by voice \("Sharma ke 6 carton gaye"\).) Tj ET
+BT /F1 11 Tf 56 175 Td (- Stock by voice \("kitna bacha hai"\), read from Busy / Tally.) Tj ET
 BT /F1 11 Tf 56 160 Td (- Cheaper speech: the free recogniser first, paid speech only when needed.) Tj ET
 BT /F1 11 Tf 56 145 Td (- Kept out on purpose: prices, discounts, dues and any LLM in the order path.) Tj ET
 BT /F2 12 Tf 56 126 Td (Try it) Tj ET
@@ -397,19 +398,19 @@ xref
 0000004019 00000 n 
 0000007896 00000 n 
 0000008032 00000 n 
-0000011965 00000 n 
-0000012102 00000 n 
-0000015793 00000 n 
-0000015931 00000 n 
-0000019299 00000 n 
-0000019437 00000 n 
-0000022400 00000 n 
-0000022538 00000 n 
-0000026055 00000 n 
-0000026193 00000 n 
-0000026402 00000 n 
+0000011961 00000 n 
+0000012098 00000 n 
+0000015918 00000 n 
+0000016056 00000 n 
+0000019424 00000 n 
+0000019562 00000 n 
+0000022525 00000 n 
+0000022663 00000 n 
+0000026173 00000 n 
+0000026311 00000 n 
+0000026520 00000 n 
 trailer
 << /Size 21 /Root 1 0 R >>
 startxref
-26540
+26658
 %%EOF

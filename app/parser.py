@@ -1056,3 +1056,47 @@ def parse_dispatch(text: str):
 
 _ALL_WORDS = {norm(w) for w in ["saare", "sare", "saara", "sara", "sab", "sabhi", "sabhee", "all", "poore", "pure"]}
 _ORDER_WORDS = {norm(w) for w in ["order", "orders", "aadar", "ordar", "maal"]}
+
+
+_PART_STOP = {norm(w) for w in ["se", "gaya", "gayi", "gaye", "chala", "bheja", "bhej", "diya", "mein", "me", "ka", "ke",
+                                "ki", "order", "number", "aur", "and", "or", "baaki", "baki", "bas", "sirf", "hi"]}
+_MODE_WORDS = {norm(w) for ws in DISPATCH_MODES.values() for w in ws}
+
+
+def dispatch_parts(text: str, lines):
+    """'Order 4 mein se 5 carton Lux auto se gaya' -> [(line index, 5)]: part of an
+    order goes now. Only the order's own lines count; a quantity whose item is not
+    one of them comes back as (None, qty, words). [] when no quantity was said."""
+    toks = _tokens(text, collapse=False)
+    out, i = [], 0
+    while i < len(toks):
+        if toks[i] in _ORDER_WORDS or toks[i] in _NUMBER_WORDS:  # "order 4": an order number, not 4 of an item
+            i += 1 + len(_numbers_from(toks, i + 1))
+            continue
+        q = _read_qty(toks, i)
+        if not q or len(q["values"]) != 1:
+            i += 1
+            continue
+        j, said = q["end"], []
+        while j < len(toks) and toks[j] not in _PART_STOP and toks[j] not in _MODE_WORDS \
+                and not toks[j].isdigit() and len(said) < 4:
+            said.append(toks[j])
+            j += 1
+        if not said or (q["unit"] is None and not any(_names_item(w) for w in said)):
+            i += 1
+            continue
+        out.append((_line_named(" ".join(said), lines), q["values"][0], " ".join(said)))
+        i = j
+    return out
+
+
+def _line_named(words, lines):
+    """Index of the order line these words name, or None (none, or more than one)."""
+    codes = [ln.get("code") for ln in lines]
+    m = match_item(words)
+    if m["status"] == "ok" and m["item"] and m["item"]["code"] in codes:
+        return codes.index(m["item"]["code"])
+    named = [o["code"] for o in m.get("options") or [] if o.get("code") in codes]
+    if m["status"] in ("choose", "unsure") and len(set(named)) == 1:
+        return codes.index(named[0])  # "tel": only one oil is in this order
+    return None

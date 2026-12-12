@@ -1110,7 +1110,7 @@ async function handleDispatch(res) {
   const prev = state.dispatch || {};
   try {
     // Send the order and mode we are already talking about, so "truck se" and "haan pakka" continue it.
-    const r = await post('/api/dispatch/parse', { text: res.text, order_ids: (prev.orders || []).map((o) => o.id), mode: prev.mode || null });
+    const r = await post('/api/dispatch/parse', { text: res.text, order_ids: (prev.orders || []).map((o) => o.id), mode: prev.mode || null, qtys: prev.qtys || null });
     if (r.action === 'confirm') { state.dispatch = { ...r, ok: true }; return doDispatch(); }
     if (r.action === 'cancel') {
       state.dispatch = null;
@@ -1145,10 +1145,13 @@ async function doDispatch() {
   box.classList.remove('hidden');
   const sent = [], failed = [];
   for (const ord of r.orders) { // one truck can carry several orders; one failing does not stop the rest
-    try { sent.push(await post(`/api/orders/${ord.id}/dispatch`, { mode: r.mode })); }
+    try { sent.push(await post(`/api/orders/${ord.id}/dispatch`, r.qtys && r.orders.length === 1 ? { mode: r.mode, qtys: r.qtys } : { mode: r.mode })); }
     catch (e) { failed.push({ ord, why: e.network ? 'network nahi' : e.message, retry: !!e.network }); }
   }
-  const okLine = sent.length ? `<b>✔ Order ${esc(sent.map((o) => `#${o.id}`).join(', '))} dispatched by ${esc(sent[0].dispatch_mode)} on ${esc(sent[0].dispatch_date)}.</b>` : '';
+  const part = sent.length === 1 && sent[0].status === 'confirmed'; // part of the order went, the rest stays pending
+  const okLine = !sent.length ? '' : part
+    ? `<b>✔ Order #${esc(sent[0].id)} mein se maal ${esc(sent[0].dispatch_mode)} se gaya. Baaki: ${esc(sent[0].lines.filter((l) => l.left > 0).map((l) => `${l.left} ${l.unit} ${l.name}`).join(', '))}.</b>`
+    : `<b>✔ Order ${esc(sent.map((o) => `#${o.id}`).join(', '))} dispatched by ${esc(sent[0].dispatch_mode)} on ${esc(sent[0].dispatch_date)}.</b>`;
   const badLine = failed.length ? `<div class="status bad">✖ Nahi gaye: ${failed.map((f) => `#${esc(f.ord.id)} (${esc(f.why)})`).join(', ')}</div>` : '';
   const again = failed.filter((f) => f.retry).map((f) => f.ord);
   box.innerHTML = okLine + badLine + (again.length ? `<div class="actions"><button class="btn" id="dsRetry">Baaki ${again.length} order dobara bhejo</button></div>` : '');

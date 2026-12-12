@@ -97,3 +97,5 @@ Flow doc differences (PIN dots, self pickup, "Thoda bheja", typed dispatch not i
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | c36ba2f | pushed, PR #64 opened (not merged) | 662 |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | c36ba2f | **deployed to the VPS from the branch** (owner asked; not merged). Live check: `app.js?v=42`, `style.css?v=29`, `/orders` → `/#orders`, `/docs` 404, `/api` 401 without PIN, container healthy | 662 |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` → `main` | PR #64 merge | CI passed (pytest + compose); merged on the owner's ask; VPS switched back to `main` and rebuilt | 662 (local and CI) |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` | 543f93b | pushed, PR #65 opened; CI passed (pytest + compose) | 678 |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` → `main` | PR #65 merge | merged on the owner's ask; VPS pulled `main` and rebuilt | 678 (local and CI) |

@@ -72,7 +72,8 @@ NEW_ORDER_COLUMNS = [("stats", "TEXT"), ("seconds_to_confirm", "REAL"),
                      ("sent", "TEXT"),
                      ("busy_exported_at", "TEXT"), ("busy_entered_at", "TEXT"),  # Busy reconciliation
                      ("short_closed_at", "TEXT"),
-                     ("billed", "TEXT")]  # JSON list: how much of each line is already in a Busy/Tally bill file  # part went, the rest will not go  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
+                     ("billed", "TEXT"),  # JSON list: how much of each line is in a Busy bill file
+                     ("tally_billed", "TEXT"), ("tally_billed_at", "TEXT")]  # the same for Tally files (12 Dec)  # JSON list: how much of each line is already in a Busy/Tally bill file  # part went, the rest will not go  # JSON list: how much of each line has gone (partial dispatch)  # one draft = one order, even if Confirm is tapped twice
 
 
 def _conn():
@@ -124,6 +125,7 @@ def _row(r):
         "busy_exported_at": r["busy_exported_at"], "busy_entered_at": r["busy_entered_at"],
         "short_closed_at": r["short_closed_at"],
         "billed": _billed(r, qtys),
+        "tally_billed": _tally_billed(r, qtys), "tally_billed_at": r["tally_billed_at"],
     }
 
 
@@ -134,6 +136,15 @@ def _billed(r, qtys):
         b = json.loads(r["billed"])
         return [_num(b[k]) if k < len(b) else 0 for k in range(len(qtys))]
     return list(qtys) if r["busy_exported_at"] else [0] * len(qtys)
+
+
+def _tally_billed(r, qtys):
+    """How much of each line is in a Tally bill file already. Kept apart from Busy (12 Dec):
+    a shop uses one of them, and the demo shows both, so a Busy file never hides the Tally one."""
+    if r["tally_billed"]:
+        b = json.loads(r["tally_billed"])
+        return [_num(b[k]) if k < len(b) else 0 for k in range(len(qtys))]
+    return [0] * len(qtys)
 
 
 def _seconds_since(stats, now):
@@ -285,18 +296,24 @@ def undo_dispatch(order_id):
         return get_order(order_id, c)
 
 
-def mark_billed(bills):
+def mark_billed(bills, system="busy"):
     """bills: {order id: [quantity of each line put in this bill file]}: added to what each
-    line already has in bill files; also the order's sent-to-billing tick."""
+    line already has in that software's bill files (Busy and Tally counted apart); also the
+    order's sent-to-billing tick."""
     now = datetime.now(IST).isoformat(timespec="seconds")
+    key = "tally_billed" if system == "tally" else "billed"
     with _conn() as c:
         for oid, qtys in bills.items():
             o = get_order(oid, c)
             if not o:
                 continue
-            total = [_num(b + (qtys[k] if k < len(qtys) else 0)) for k, b in enumerate(o["billed"])]
-            c.execute("UPDATE orders SET billed=?, busy_exported_at=IFNULL(busy_exported_at, ?) WHERE id=?",
-                      (json.dumps(total), now, oid))
+            total = [_num(b + (qtys[k] if k < len(qtys) else 0)) for k, b in enumerate(o[key])]
+            if system == "tally":
+                c.execute("UPDATE orders SET tally_billed=?, tally_billed_at=IFNULL(tally_billed_at, ?) WHERE id=?",
+                          (json.dumps(total), now, oid))
+            else:
+                c.execute("UPDATE orders SET billed=?, busy_exported_at=IFNULL(busy_exported_at, ?) WHERE id=?",
+                          (json.dumps(total), now, oid))
 
 
 def orders_for_bills(day):
@@ -468,13 +485,14 @@ def update_order(order_id, draft):
             "UPDATE orders SET party=?, party_code=?, items=?, quantities=?, units=?, delivery_date=?, edited_at=?,"
             # already in a bill file: staff change that bill by hand (they are told), so the
             # new quantities count as billed and never go in a second bill
-            " billed=CASE WHEN billed IS NOT NULL OR busy_exported_at IS NOT NULL THEN ? ELSE billed END"
+            " billed=CASE WHEN billed IS NOT NULL OR busy_exported_at IS NOT NULL THEN ? ELSE billed END,"
+            " tally_billed=CASE WHEN tally_billed IS NOT NULL THEN ? ELSE tally_billed END"
             " WHERE id=? AND status='confirmed' AND IFNULL(sent, '')=''",  # nothing has gone yet
             (draft["party"]["party"]["name"], draft["party"]["party"]["code"],
              json.dumps([{"code": l["item"]["code"], "name": l["item"]["name"]} for l in lines]),
              json.dumps([l["qty"] for l in lines]), json.dumps([l["unit"] for l in lines]),
              draft["delivery"]["date"], datetime.now(IST).isoformat(timespec="seconds"),
-             json.dumps([l["qty"] for l in lines]), order_id)).rowcount
+             json.dumps([l["qty"] for l in lines]), json.dumps([l["qty"] for l in lines]), order_id)).rowcount
         return get_order(order_id, c) if n else None
 
 

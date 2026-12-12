@@ -73,7 +73,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 
 (Time ho to: Display → Sales register / Day Book mein naye bill dikhao.)
 
-**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy wala download pehle ho chuka ho to box "0 order Tally voucher banenge" dikhayega, kyunki app ek order ko ek hi baar bill file mein bhejti hai; tab box ka link **"poori file dobara lo"** dabao. 12 Dec ko dekha.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Demo company ke test bill 1-2 pehle hata do.)
+**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy aur Tally ka hisaab alag hai: Busy file lene ke baad bhi Tally box mein wahi orders aate hain. "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye hai, usse bill nahi banta.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Demo company ke test bill 1-2 pehle hata do.)
 
 ## 5. Business (45 sec)
 

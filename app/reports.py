@@ -122,16 +122,19 @@ def busy(orders, day: date, days=30, practice=False):
                      and (practice or not (o.get("stats") or {}).get("test"))), key=lambda o: o["id"])
     live = [o for o in recent if o["status"] != "cancelled"]
 
+    def exported(o):  # in a Busy CSV / Busy file, or a Tally file (kept apart since 12 Dec)
+        return o.get("busy_exported_at") or o.get("tally_billed_at")
+
     def brief(o, why=None):
         return {"id": o["id"], "party": o["party"], "created_at": o["created_at"], "status": o["status"],
-                "lines": o["lines"], "exported_at": o.get("busy_exported_at"),
+                "lines": o["lines"], "exported_at": exported(o),
                 "entered_at": o.get("busy_entered_at"), "why": why}
 
-    not_exported = [brief(o) for o in live if not o.get("busy_exported_at") and not o.get("busy_entered_at")]
-    waiting = [brief(o) for o in live if o.get("busy_exported_at") and not o.get("busy_entered_at")]
+    not_exported = [brief(o) for o in live if not exported(o) and not o.get("busy_entered_at")]
+    waiting = [brief(o) for o in live if exported(o) and not o.get("busy_entered_at")]
     fix = []
     for o in recent:
-        done_at = o.get("busy_entered_at") or o.get("busy_exported_at")
+        done_at = o.get("busy_entered_at") or exported(o)
         if not done_at:
             continue
         if o["status"] == "cancelled":
@@ -139,7 +142,7 @@ def busy(orders, day: date, days=30, practice=False):
         elif o.get("edited_at") and o["edited_at"] > done_at:
             fix.append(brief(o, "Busy ke baad app mein badla: Busy mein bhi badlein"))
     return {"since": since, "days": days, "orders": len(live),
-            "exported": sum(1 for o in live if o.get("busy_exported_at")),
+            "exported": sum(1 for o in live if exported(o)),
             "entered": sum(1 for o in live if o.get("busy_entered_at")),
             "not_exported": not_exported, "waiting": waiting, "fix": fix}
 

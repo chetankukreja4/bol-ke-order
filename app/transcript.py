@@ -30,6 +30,8 @@ _HEADER_RE = re.compile(r"^(call\s+(transcript|summary|recording|notes?)|transcr
                         r"(incoming|outgoing|missed)\s+call|duration\b.*|\d{1,2}\s+\w{3,9}\s+\d{4}.*|"
                         r"\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}.*)\s*:?$", re.I)
 # "Name: text", "Name - text", "Name (0:12): text" at the start of a line
+# a generic speaker label and a time before the words, with no ":" ("Speaker 1 00:03 ...")
+_LEAD_LABEL_RE = re.compile(r"^\s*(?:speaker|caller|person|receiver)\s*\d{0,2}\s*" + _TIME + r"\s*[-–—|:]?\s*", re.I)
 _INLINE_LABEL_RE = re.compile(r"^\s*([A-Za-zऀ-ॿ+][\wऀ-ॿ .'&+-]{0,40}?)\s*(?:" + _TIME + r")?\s*[:\-–—]\s+(.*)$")
 
 
@@ -89,6 +91,10 @@ def clean_transcript(text: str) -> dict:
         if not line or _HEADER_RE.match(line):
             continue
         had_time = bool(_TIME_RE.search(line))
+        lead = _LEAD_LABEL_RE.match(line)  # "Speaker 1 00:03 Sharma ko ..." on one line (QA report 4, bug 4)
+        if lead:
+            turns += 1
+            line, had_time = line[lead.end():], False  # the time went with the label
         line = re.sub(r"^\s*" + _TIME + r"\s*[-–—|]?\s*", "", line, flags=re.I)  # "[00:03] Me: ..."
         m = _INLINE_LABEL_RE.match(line)
         if m and _is_label(m.group(1)):

@@ -90,6 +90,11 @@ def _num(v):
     return int(v) if float(v).is_integer() else round(float(v), 3)
 
 
+def _went(raw):
+    """A dispatch's lines as shown: without the line index kept for taking it back."""
+    return [{k: v for k, v in g.items() if k != "i"} for g in json.loads(raw)]
+
+
 def _sent(r, qtys):
     """How much of each line has gone. An order dispatched before partial dispatch
     existed (no `sent`) went whole."""
@@ -170,7 +175,7 @@ def get_order(order_id, c=None):
     if not r:
         return None
     o = _row(r)
-    o["dispatches"] = [{"mode": d["mode"], "day": d["day"], "at": d["at"], "lines": json.loads(d["lines"])}
+    o["dispatches"] = [{"mode": d["mode"], "day": d["day"], "at": d["at"], "lines": _went(d["lines"])}
                        for d in conn.execute("SELECT * FROM dispatches WHERE order_id=? ORDER BY id", (order_id,))]
     return o
 
@@ -237,8 +242,45 @@ def mark_dispatched(order_id, mode, qtys=None):
             return None
         c.execute("INSERT INTO dispatches (order_id, mode, day, at, lines) VALUES (?,?,?,?,?)",
                   (order_id, mode, day, datetime.now(IST).isoformat(timespec="seconds"),
-                   json.dumps([{"code": ln["code"], "name": ln["name"], "unit": ln["unit"], "qty": q}
-                               for ln, q in zip(o["lines"], now) if q])))
+                   json.dumps([{"i": k, "code": ln["code"], "name": ln["name"], "unit": ln["unit"], "qty": q}
+                               for k, (ln, q) in enumerate(zip(o["lines"], now)) if q])))
+        return get_order(order_id, c)
+
+
+def undo_dispatch(order_id):
+    """Take back the last dispatch of an order (sent by mistake, or by the app hearing its own voice:
+    QA report 4, bug 5). Only one sent today: an older one may already be in a bill. What went in it
+    comes off `sent`, the order is pending again, and a "Baaki maal nahi jaayega" close is undone too.
+    None when there is nothing to take back (or it changed meanwhile)."""
+    with _conn() as c:
+        r = c.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
+        if not r or r["status"] == "cancelled":
+            return None
+        last = c.execute("SELECT * FROM dispatches WHERE order_id=? ORDER BY id DESC LIMIT 1", (order_id,)).fetchone()
+        if not last or last["day"] != today().isoformat():
+            return None
+        o = _row(r)
+        sent = [ln["sent"] for ln in o["lines"]]
+        went = json.loads(last["lines"])
+        k = 0
+        for g in went:
+            if "i" in g:  # rows written since 12 Dec say which line
+                k = g["i"]
+            else:  # older rows: the next line with that code, in order
+                while k < len(o["lines"]) and o["lines"][k]["code"] != g["code"]:
+                    k += 1
+            if k < len(sent):
+                sent[k] = _num(max(0, sent[k] - g["qty"]))
+            k += 1
+        prev = c.execute("SELECT mode, day FROM dispatches WHERE order_id=? AND id<? ORDER BY id DESC LIMIT 1",
+                         (order_id, last["id"])).fetchone()
+        n = c.execute("UPDATE orders SET sent=?, status='confirmed', short_closed_at=NULL, dispatch_mode=?,"
+                      " dispatch_date=? WHERE id=? AND IFNULL(sent, '')=? AND status=?",
+                      (json.dumps(sent) if any(sent) else None, prev["mode"] if prev else None,
+                       prev["day"] if prev else None, order_id, r["sent"] or "", r["status"])).rowcount
+        if not n:
+            return None
+        c.execute("DELETE FROM dispatches WHERE id=?", (last["id"],))
         return get_order(order_id, c)
 
 
@@ -348,7 +390,7 @@ def dispatches_on(day):
     """Every dispatch (whole or part) on that day, with its order's party and stats.
     Orders dispatched before the history table existed come from the order itself."""
     with _conn() as c:
-        rows = [{"order_id": d["order_id"], "mode": d["mode"], "lines": json.loads(d["lines"]),
+        rows = [{"order_id": d["order_id"], "mode": d["mode"], "lines": _went(d["lines"]),
                  "party": d["party"], "stats": json.loads(d["stats"]) if d["stats"] else None,
                  "status": d["status"], "delivery_date": d["delivery_date"]}
                 for d in c.execute("SELECT d.*, o.party, o.stats, o.status, o.delivery_date FROM dispatches d "

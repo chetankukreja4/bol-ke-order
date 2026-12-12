@@ -264,6 +264,7 @@ def config():
         "server_stt": stt.stt_available(),
         "server_tts": tts.available(),  # Sarvam "ritu" (key set) or local Piper; otherwise the browser speaks
         "demo": os.getenv("BKO_DEMO") == "1",
+        "pin": bool(os.getenv("BKO_PIN", "").strip()),  # the 🔒 lock button shows only then
         "today": __import__("app.parser", fromlist=["today"]).today().isoformat(),
         "stt_message": None if stt.stt_available() else "Speech key not set (SARVAM_API_KEY). Live mic uses the browser; uploads are off.",
         "catalog": CATALOG, "parties": PARTIES, "test_phrases": TEST_PHRASES,
@@ -908,6 +909,18 @@ def busy_entered(body: BusyIn):
     if not body.ids or len(body.ids) > 1000:
         raise HTTPException(400, "1 se 1000 order")
     return {"changed": db.mark_busy_entered(body.ids, body.entered)}
+
+
+@app.post("/api/orders/{order_id}/undispatch")
+def order_undispatch(order_id: int):
+    """The last dispatch was a mistake: take it back (only one sent today)."""
+    o = db.get_order(order_id)
+    if not o:
+        raise HTTPException(404, "Order not found")
+    done = db.undo_dispatch(order_id)
+    if done is None:
+        raise HTTPException(409, f"Order {order_id}: aaj ka koi dispatch wapas lene ko nahi hai")
+    return done
 
 
 @app.post("/api/orders/{order_id}/close")

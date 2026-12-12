@@ -33,6 +33,7 @@ async function api(path, opts = {}, tries = 3) {
 // it, and the app showed without the PIN). Every call that meets the PIN waits for the
 // same gate; it resolves true once the server took the PIN.
 let pinWait = null;
+const PIN_WAIT_KEY = 'bko-pin-wait';
 function askPin() {
   if (pinWait) return pinWait;
   pinWait = new Promise((resolve) => {
@@ -42,6 +43,25 @@ function askPin() {
     msg.textContent = '';
     input.value = '';
     setTimeout(() => input.focus(), 50);
+    // too many wrong PINs: the wait is shown again after a reload (QA report 4, bug 11)
+    const waitFor = (until) => {
+      try { localStorage.setItem(PIN_WAIT_KEY, String(until)); } catch (_) {}
+      go.disabled = true;
+      const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        if (left <= 0) {
+          msg.textContent = 'Ab dobara PIN daalein'; go.disabled = false;
+          try { localStorage.removeItem(PIN_WAIT_KEY); } catch (_) {}
+          return;
+        }
+        msg.textContent = `Bahut galat PIN. ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} baad try karein`;
+        setTimeout(tick, 1000);
+      };
+      tick();
+    };
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(PIN_WAIT_KEY)) || 0; } catch (_) {}
+    if (saved > Date.now()) waitFor(saved);
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       const pin = input.value.trim();
@@ -52,6 +72,7 @@ function askPin() {
       try {
         const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
         if (r.ok) {
+          try { localStorage.removeItem(PIN_WAIT_KEY); } catch (_) {}
           gate.classList.add('hidden');
           document.body.classList.remove('locked');
           pinWait = null;
@@ -62,14 +83,7 @@ function askPin() {
         msg.textContent = d.detail || 'PIN galat hai';
         const wait = Number(r.headers.get('Retry-After')) || 0;
         if (r.status === 429 && wait > 0) { // too many wrong tries: show the time left, keep the button off
-          const until = Date.now() + wait * 1000;
-          const tick = () => {
-            const left = Math.ceil((until - Date.now()) / 1000);
-            if (left <= 0) { msg.textContent = 'Ab dobara PIN daalein'; go.disabled = false; return; }
-            msg.textContent = `Bahut galat PIN. ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} baad try karein`;
-            setTimeout(tick, 1000);
-          };
-          tick();
+          waitFor(Date.now() + wait * 1000);
           input.value = '';
           return;
         }
@@ -138,10 +152,30 @@ function stopSpeaking() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (currentAudio) { const a = currentAudio; currentAudio = null; a.pause(); a.dispatchEvent(new Event('ended')); }
 }
+// What the app said last and when it stopped: a mic the app opens by itself right after could hear
+// the app's own voice ("Haan pakka bolein" heard back as "Haan pakka" saved order #6 in QA report 4).
+const lastSaid = { words: new Set(), until: 0 };
+const wordsOf = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f ]+/g, ' ').split(/\s+/).filter(Boolean);
+// True when every word heard is a word the app itself just said: likely its own voice, not the person.
+function soundsLikeEcho(text) {
+  const w = wordsOf(text);
+  return w.length > 0 && Date.now() - lastSaid.until < 15000 && w.every((x) => lastSaid.words.has(x));
+}
+// The app opens the mic itself only after its voice has ended plus a short gap (bug 2).
+function listenAfterSpeech(mic, screenId) {
+  setTimeout(() => {
+    if (!document.hidden && micAvailable() && $(screenId).classList.contains('active') && !mic.busy()) mic.listen();
+  }, ECHO_GAP_MS);
+}
+const ECHO_GAP_MS = 800;
 // Resolves false when the line was stopped before it finished (so nothing should follow it).
 async function speak(text) {
   if (!text) return;
   stopSpeaking();
+  lastSaid.words = new Set(wordsOf(text)); lastSaid.until = Date.now() + 60000;
+  try { return await speakNow(text); } finally { lastSaid.until = Date.now(); }
+}
+async function speakNow(text) {
   const gen = speakGen;
   if (document.hidden) return false; // the phone is locked or another app is in front
   if (state.cfg?.server_tts) {
@@ -408,11 +442,13 @@ function bindMic(btn, { onInterim, onResult }) {
   }
   async function finish() {
     if (!ctl) return;
+    const auto = mode === 'auto'; // opened by the app itself, not by a tap
     const c = ctl; ctl = null; mode = null; pid = null;
     clearTimeout(capTimer);
     btn.classList.remove('listening', 'locked');
     setHint(hintText);
     const res = await c.stop();
+    res.auto = auto;
     if (c.failed) { if (onInterim) onInterim(''); return; } // the mic never opened: nothing to show
     // Nothing was said (a touch while scrolling, a lock left on): end quietly. Before, this showed
     // "Awaaz saaf nahi aayi" and said it out loud, minutes later on the 5-minute cap.
@@ -479,10 +515,21 @@ function quietAll() {
   mics.forEach((m) => m.cancel());
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) quietAll(); });
+// A reload or closed tab on "Order check karo" loses the order: the browser asks first (QA report 4, bug 10)
+window.addEventListener('beforeunload', (e) => {
+  if ($('screen-confirm')?.classList.contains('active') && state.draft?.lines?.length) { e.preventDefault(); e.returnValue = ''; }
+});
 
 // ------------------------------------------------------------------ screens
 // Pages: Order (with its flow screens), Orders, Dispatch, Items. One per tab.
 const TABS = ['order', 'orders', 'dispatch', 'items', 'reports', 'pilot'];
+function markTab(tab) {
+  document.querySelectorAll('.tab').forEach((t) => {
+    const on = t.dataset.tab === tab;
+    t.classList.toggle('active', on);
+    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+}
 function show(name) {
   stopSpeaking(); // a line meant for the page being left is not said on the next one
   mics.forEach((m) => { if (m.busy() && !m.btn.closest(`#screen-${name}`)) m.cancel(); });
@@ -492,11 +539,8 @@ function show(name) {
     sc.classList.toggle('active', on);
     if (on) tab = sc.dataset.tab;
   });
-  document.querySelectorAll('.tab').forEach((t) => {
-    const on = t.dataset.tab === tab;
-    t.classList.toggle('active', on);
-    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
-  });
+  markTab(tab);
+  if (name !== 'done') state.doneFrom = null;
   if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
   window.scrollTo(0, 0);
   if (name === 'orders' || name === 'dispatch') loadOrders();
@@ -648,7 +692,7 @@ function renderConfirm(speakIt) {
   const why = !d.lines.length ? 'Order mein koi item nahi hai' : (q ? 'Pehle upar ke sawaal ka jawab do' : '');
   $('cfWhy').textContent = why; $('cfWhy').classList.toggle('hidden', !why);
   // listen for the answer only when the line was said to the end on this page (not stopped, not hidden)
-  if (speakIt) speak(d.say).then((ok) => { if (ok !== false && !document.hidden && micAvailable() && $('screen-confirm').classList.contains('active')) answerMic.listen(); });
+  if (speakIt) speak(d.say).then((ok) => { if (ok !== false) listenAfterSpeech(answerMic, 'screen-confirm'); });
 }
 
 async function sendAnswer(text) {
@@ -720,6 +764,13 @@ function renderDone(viewOnly) {
   $('dnCancel').classList.toggle('hidden', !open);
   $('dnFix').classList.toggle('hidden', !open);
   $('dnClose').classList.toggle('hidden', !o.part_sent);
+  const undoable = o.status !== 'cancelled' && o.dispatch_date === istToday(); // a dispatch of today
+  $('dnUndo').classList.toggle('hidden', !undoable);
+  $('dnUndo').onclick = async () => {
+    if (!window.confirm(`Order #${o.id} ka aaj ka dispatch wapas lein? Order phir pending hoga.${billedWarn(o)}`)) return;
+    try { state.order = await post(`/api/orders/${o.id}/undispatch`, {}); toast(`Order #${o.id}: dispatch wapas, ab pending`); renderDone(true); loadOrders(); }
+    catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
+  };
   $('dnClose').onclick = async () => {
     const left = o.lines.filter((l) => l.left > 0).map((l) => `${l.left} ${l.unit} ${l.name}`).join(', ');
     if (!window.confirm(`Order #${o.id}: ${left} nahi jaayega. Order band karein? Ye wapas nahi hoga.`)) return;
@@ -727,6 +778,7 @@ function renderDone(viewOnly) {
     catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
   };
   document.querySelector('#screen-done details.more').open = !!o.wrong_reason;
+  if (state.doneFrom === 'orders') markTab('orders'); // opened from the Orders list: Orders stays lit (bug 12)
   $('dnTitle').textContent = o.status === 'cancelled' ? `Parchi #${o.id} · cancelled` : $('dnTitle').textContent;
   $('dnWa').onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(parchiText(o))}`, '_blank', 'noopener');
   $('dnRepeat').onclick = () => repeatOrder(o);
@@ -734,7 +786,7 @@ function renderDone(viewOnly) {
   $('dnOk').textContent = o.checked === 'right' ? '✔ Sahi tha (check hua)' : '✔ Sahi tha';
   $('dnOk').disabled = o.checked === 'right';
   $('dnOk').onclick = async () => {
-    try { state.order = await post(`/api/orders/${o.id}/checked`, {}); toast(`Order #${o.id}: sahi tha, Pilot mein gina`); renderDone(true); }
+    try { state.order = await post(`/api/orders/${o.id}/checked`, {}); toast(o.stats?.test ? `Order #${o.id} (practice): sahi tha` : `Order #${o.id}: sahi tha, Pilot mein gina`); renderDone(true); }
     catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); }
   };
   $('dnEdit').onclick = () => editOrder(o.id, o);
@@ -1032,8 +1084,8 @@ async function handleDispatch(res) {
       $('dsYes').onclick = doDispatch;
       $('dsNo').onclick = () => { state.dispatch = null; box.classList.add('hidden'); };
     }
-    await speak(r.say);
-    if ((r.ok || r.orders?.length || r.options) && micAvailable() && $('screen-dispatch').classList.contains('active')) dispatchMic.listen();
+    const ok = await speak(r.say);
+    if (ok !== false && (r.ok || r.orders?.length || r.options)) listenAfterSpeech(dispatchMic, 'screen-dispatch');
   } catch (e) { toast(e.network ? 'Network nahi hai, dobara bolein' : e.message); }
 }
 
@@ -1054,7 +1106,16 @@ async function doDispatch() {
   // only the ones that failed on the network are worth retrying ("Haan pakka" again, or the button)
   state.dispatch = again.length ? { ...r, orders: again } : null;
   if (again.length) $('dsRetry').onclick = doDispatch;
-  if (sent.length) speak(sent.length > 1 ? `${sent.length} order dispatch ho gaye.` : `Order ${sent[0].id} dispatch ho gaya.`);
+  if (sent.length) { // a wrong dispatch can be taken back (QA report 4, bug 5)
+    box.insertAdjacentHTML('beforeend', `<div class="actions"><button class="btn btn-outline btn-sm" id="dsUndo">↩ Galti se bheja? Wapas lo</button></div>`);
+    $('dsUndo').onclick = async () => {
+      const back = [];
+      for (const o of sent) { try { await post(`/api/orders/${o.id}/undispatch`, {}); back.push(`#${o.id}`); } catch (e) { toast(e.network ? 'Network nahi hai, dobara try karein' : e.message, 4000); } }
+      if (back.length) { box.innerHTML = `<div class="status info">↩ Order ${esc(back.join(', '))} wapas pending. Kuch nahi gaya.</div>`; toast(`Dispatch wapas: ${back.join(', ')}`); }
+      loadOrders();
+    };
+    speak(sent.length > 1 ? `${sent.length} order dispatch ho gaye.` : `Order ${sent[0].id} dispatch ho gaya.`);
+  }
   else if (failed.length) toast(failed[0].why, 4000);
   loadOrders();
 }
@@ -1111,9 +1172,10 @@ function renderOrders() {
   else if (q) rows = rows.filter((o) => String(o.id) === q || o.party.toLowerCase().includes(q) || o.lines.some((l) => l.name.toLowerCase().includes(q) || l.code.toLowerCase() === q));
   box.innerHTML = rows.length ? rows.map((o) => `<button class="row-card" data-id="${o.id}">
       <div class="rc-main"><b>#${o.id} ${esc(o.party)}</b><small>${orderSummary(o)}</small><small class="muted">Delivery ${esc(shortDate(o.delivery_date))}</small></div>
-      ${badge(o)}</button>`).join('') : empty(f === 'all' ? 'Abhi koi order nahi. Home par order bolo.' : 'Is list mein koi order nahi.');
+      ${badge(o)}</button>`).join('') : empty(raw ? `"${esc(raw)}" se koi order nahi mila.` : f === 'all' ? 'Abhi koi order nahi. Home par order bolo.' : 'Is list mein koi order nahi.');
   box.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => {
     state.order = state.orders.find((o) => String(o.id) === b.dataset.id);
+    state.doneFrom = 'orders';
     renderDone(true);
   });
 }
@@ -1471,6 +1533,13 @@ async function init() {
   initTheme();
   try { state.cfg = await api('/api/config'); } catch (_) { state.cfg = { test_phrases: [] }; }
   document.body.classList.remove('locked'); // the page starts hidden until the PIN (if any) is in (BUG-15)
+  // 🔒: lock this phone again (QA report 4, bug 6). Only when the shop has a PIN.
+  $('lockBtn').classList.toggle('hidden', !state.cfg.pin);
+  $('lockBtn').onclick = async () => {
+    if (!window.confirm('App band karein? Kholne ke liye PIN dobara lagega.')) return;
+    try { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}
+    location.replace('/#order'); location.reload();
+  };
   const c = state.cfg;
   $('pills').innerHTML = [
     micPill(),
@@ -1484,6 +1553,10 @@ async function init() {
   bindMic($('micOrder'), { onInterim: (t) => ($('liveText').textContent = t), onResult: (r) => { $('liveText').textContent = ''; handleCaptured(r, 'mic'); } });
   answerMic = bindMic($('micAnswer'), { onInterim: (t) => ($('answerLive').textContent = t), onResult: (r) => {
     if (!r.text) { $('answerLive').textContent = ''; return; }
+    if (r.auto && soundsLikeEcho(r.text)) { // nothing is saved or changed on the app's own voice (bug 2)
+      $('answerLive').textContent = '';
+      return toast(`Suna: "${r.text}". Shayad app ki apni awaaz thi. Mic dabakar bolein ya button dabayein.`);
+    }
     sendAnswer(r.text);
   } });
   // mic blocked or broken: the same dispatch, typed (QA report 3, BUG-12)
@@ -1493,10 +1566,22 @@ async function init() {
     $('dsTyped').value = '';
     handleDispatch({ text: t });
   };
-  dispatchMic = bindMic($('micDispatch'), { onInterim: (t) => { $('dispatchBox').classList.remove('hidden'); $('dispatchBox').textContent = t; }, onResult: handleDispatch });
+  dispatchMic = bindMic($('micDispatch'), { onInterim: (t) => { $('dispatchBox').classList.remove('hidden'); $('dispatchBox').textContent = t; }, onResult: (r) => {
+    if (r.auto && soundsLikeEcho(r.text)) { // "Pakka?" heard back must not send a truck (bug 2)
+      toast(`Suna: "${r.text}". Shayad app ki apni awaaz thi. Mic dabakar bolein ya button dabayein.`);
+      state.dispatch = null; // start that dispatch again, by a tap on the mic
+      $('dispatchBox').textContent = 'Kuch nahi bheja. Mic dabakar dobara bolein: kis party ka maal, kis gaadi se.';
+      return;
+    }
+    handleDispatch(r);
+  } });
 
   $('fileInput').onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
+    if (!/\.(m4a|ogg|oga|opus|mp3|wav|webm|aac|mp4|3gp|amr)$/i.test(f.name) && !/^audio\//.test(f.type)) { // (bug 8)
+      e.target.value = '';
+      return toast('Sirf audio file daalein (m4a, ogg, mp3, wav)', 4000);
+    }
     state.blob = f; state.blobName = f.name; e.target.value = '';
     state.source = 'upload';
     sendRecording();
@@ -1533,6 +1618,8 @@ async function init() {
   const openCard = (id, field) => {
     ['pasteCard', 'typedCard'].forEach((c) => { if (c !== id) $(c).classList.add('hidden'); });
     const c = $(id); c.classList.toggle('hidden');
+    // the heading says what the open box is for (QA report 4, bug 14)
+    $('textTitle').textContent = id === 'typedCard' && !c.classList.contains('hidden') ? 'Order likho' : 'Call ka transcript';
     if (!c.classList.contains('hidden')) { $(field).focus(); c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   };
   $('typedOpen').onclick = () => openCard('typedCard', 'typed');

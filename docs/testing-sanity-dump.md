@@ -108,6 +108,21 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | "App bol rahi hai" / "Ab boliye" strip; mic level bar | pass; the strip first stayed stuck after a box stopped the voice: **fixed** (cleared in `stopSpeaking`); moved into the top bar (it covered the tabs) | B (desktop, 375px) |
 | Draft on "Order check karo" after a reload (QA report 4, bug 10) | restored with a toast; not after save | B |
 
+## Master Audit v3 + demo rehearsal (12 Dec 2026, night)
+
+| Point (owner's audit) | Status |
+|---|---|
+| Slide 3 example skipped the oil question; "nahi, aath carton" then changed the oil | Deck now: "Lux" → "Kaun sa tel brand?" → "Fortune" → "nahi, Lux aath carton" (checked in the app: Lux 8, Fortune 5, ready) |
+| Slide 13: after a parso order, "aaj kitne order baaki hain?" said "Sab chala gaya" | Fixed in `ask._pending`: names the later orders; test |
+| Slide 5: "Rooh Afza" asked "Maaza, Colgate Toothbrush, Bru?", "Fevicol SH" asked "Fevikwik, Wheel, Mortein?" | Fixed in `matcher` (`_sounds_like`): nothing unrelated, "list mein nahi mila"; "colget", "britania", "papdi" keep their real matches; test |
+| Poochho chips on Home | Added (3 chips, 44px), checked at 375px |
+| Voice pill over the header's mic pill on a phone | Moved to the bottom on phones; desktop unchanged |
+| Link dialog checkbox with no gap | `.dlg label.check` flex, 10px measured |
+| demo-script "524 tests" | 695 (also README 360 → 695, finale plan 679 → 695) |
+| Both deck PDFs rebuilt | Designed 13 pages, text 8 pages |
+| Broken links | All local links in docs and deck exist; product and source links 200; only the old Render link is dead (marked old) |
+| `demo.cmd` rehearsal | `scripts/demo.py` on port 8000, fresh data, 4 checks `[ok]`; demo script parts 1-4 through the app, every answer as written; Busy file 2 bills (qty 8/5/4/2, 01-04-2026, Local-18%), Tally file 2 vouchers at demo rates; not imported this time (would leave bills to delete) |
+
 ## Run log (every full `pytest` run)
 
 | Date | Branch | Commit | Result | Note |
@@ -124,6 +139,8 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/finale-checks-dec12` | not committed | **693 passed** | Busy and Tally bill files counted apart; CSV buttons renamed |
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | on c1e0e58, not committed | **693 passed** | finale deck updated (13 slides); docs only |
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | on 67104ff, not committed | **693 passed** | plain-text deck PDF rebuilt by the new `scripts/deck_text_pdf.py` |
+| 12 Dec 2026 | `fix/final-audit-v3` | on 5f9cc80, not committed | **695 passed** | Master Audit v3: off-list suggestions, later orders in "aaj kitne baaki", chips, pill, checkbox (+2 tests) |
+| 12 Dec 2026 | `fix/final-audit-v3` | on 9cb6d5b, not committed | **695 passed** | after the demo rehearsal and demo-script fixes (docs only) |
 
 ## Push log (every push, PR, merge, deploy)
 
@@ -139,3 +156,4 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/finale-checks-dec12` | 90d242b | pushed, PR #66 opened; CI passed (pytest, compose) | 693 |
 | 12 Dec 2026 | `main` | c1e0e58 (PR #66) | merged and **deployed to the VPS**. Live check: `/healthz` ok, `app.js?v=47`, `style.css?v=32`, new Busy/Tally buttons and "Aaj ki sheet (Excel)", 208 items, `tally_billed` columns, sample order/question in the container | 693 |
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | (this branch) | pushed, one PR for the deck update and the PR 66 deploy notes (owner asked for both together) | 693 |
+| 12 Dec 2026 | `docs/deck-and-deploy-66` → `main` | 5f9cc80 (PR #67) | CI passed (pytest, compose); merged on the owner's ask. Docs only (deck, text PDF script), so no VPS rebuild needed | 693 |

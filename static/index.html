@@ -16,7 +16,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=32">
+<link rel="stylesheet" href="/static/style.css?v=33">
 </head>
 <body class="locked">
 <header class="top no-print">
@@ -53,7 +53,12 @@
       </button>
       <div id="liveText" class="live" aria-live="polite"></div>
       <div id="askAnswer" class="ask-answer hidden" role="status" aria-live="polite"></div>
-      <p class="fine center ask-hint">Sawaal bhi poochh sakte ho: "aaj kya jaana hai?", "kitne order baaki hain?", "Sharma ka order gaya kya?"</p>
+      <p class="fine center ask-hint">Sawaal bhi poochh sakte ho, bol kar ya yahan dabakar:</p>
+      <div class="ask-chips">
+        <button type="button" class="ask-chip" data-ask="aaj kitne order baaki hain?">🗣 Aaj kitne order baaki hain?</button>
+        <button type="button" class="ask-chip" data-ask="aaj kya jaana hai?">🗣 Aaj kya jaana hai?</button>
+        <button type="button" class="ask-chip" data-ask="Sharma Traders ka order gaya kya?">🗣 Sharma Traders ka order gaya kya?</button>
+      </div>
       <label class="btn btn-outline full upload-btn">
         <input id="fileInput" type="file" accept=".m4a,.ogg,.oga,.opus,.mp3,.wav,.webm,.aac,audio/*" hidden>
         ↑ &nbsp;Call recording ya voice note daalo
@@ -413,6 +418,6 @@
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
 <div id="voiceState" class="voice-state hidden" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=47"></script>
+<script src="/static/app.js?v=48"></script>
 </body>
 </html>

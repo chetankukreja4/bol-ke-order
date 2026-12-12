@@ -162,3 +162,17 @@ def test_demo_busy_and_tally_bill_the_new_items(big, monkeypatch):
         con.execute("DELETE FROM orders WHERE id=?", (oid,))
         con.execute("DELETE FROM meta")
         con.executemany("INSERT INTO meta (k, v) VALUES (?, ?)", [(r[0], r[1]) for r in meta])
+
+
+def test_off_list_names_suggest_nothing_unrelated(big):
+    """Audit (12 Dec): "Rooh Afza" asked "Maaza, Colgate Toothbrush, Bru?", "Fevicol" asked
+    "Fevikwik, Wheel, Mortein?". A suggestion must sound like a word that was said."""
+    for said in ["rooh afza", "fevicol sh", "zzzqwert xyzblorb", "xylo"]:
+        assert matcher.match_item(said)["status"] == "unknown", said
+        q = build_draft(f"Sharma Traders ko 2 carton {said} kal")["question"]
+        assert "list mein nahi mila" in q["text"] and q["options"] == [], said
+    near = {"colget": ["Colgate Toothpaste"], "papdi": ["Haldiram Soan Papdi"],
+            "britania": ["Britannia Bread", "Britannia Good Day"]}
+    for said, names in near.items():
+        r = matcher.match_item(said)
+        assert r["status"] == "unsure" and [o["name"] for o in r["options"]] == names, (said, r["options"])

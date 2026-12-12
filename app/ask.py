@@ -72,7 +72,14 @@ def _pending(day_only):
     one = len(due) == 1
     when = ("Aaj tak ka" if one else "Aaj tak ke") if day_only else "Kul"
     if not due:
-        return "Koi order baaki nahi. Sab maal chala gaya." if not day_only else "Aaj ka koi order baaki nahi. Sab chala gaya."
+        if not day_only:
+            return "Koi order baaki nahi. Sab maal chala gaya."
+        # "aaj kitne baaki?" right after a parso order (audit, 12 Dec): say the later ones too
+        later = sorted((o for o in _orders() if o["status"] == "confirmed"), key=lambda o: (o["delivery_date"], o["id"]))
+        if later:
+            return (f"Aaj bhejne wala koi order baaki nahi. Aage ke {len(later)} order baaki "
+                    f"{'hai' if len(later) == 1 else 'hain'}: {_names(o['party'] for o in later)}.")
+        return "Aaj ka koi order baaki nahi. Sab chala gaya."
     late = sum(1 for o in due if o["delivery_date"] < d)
     part = sum(1 for o in due if o["part_sent"])
     extra = []

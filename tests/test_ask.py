@@ -64,3 +64,13 @@ def test_an_order_is_never_a_question():
 
 def test_an_unknown_question_says_what_can_be_asked():
     assert "aaj kya jaana hai" in _ask("order kya hai bhai")["answer"]["text"]
+
+
+def test_today_none_left_names_the_later_orders():
+    """Deck slide 13 (audit, 12 Dec): a parso order, then "aaj kitne order baaki hain?"."""
+    _fresh()
+    _order("Gupta ji ko das peti Lux aur pachees bori cheeni parso")
+    r = _ask("aaj kitne order baaki hain?")["answer"]
+    assert r["kind"] == "pending"
+    assert r["text"] == "Aaj bhejne wala koi order baaki nahi. Aage ke 1 order baaki hai: Gupta Kirana."
+    assert "1 order baaki hai" in _ask("kitne order baaki hain?")["answer"]["text"]

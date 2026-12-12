@@ -16,6 +16,7 @@ from .textnorm import is_size, norm, parse_number_at
 STRONG = 88
 WEAK = 55
 LEAD = 8
+WORD_NEAR = 76  # a suggestion must share a word with what was said ("rooh afza" is not Maaza)
 MAX_CHOICES = 8  # a "which brand?" question never lists more than this
 
 _ITEM_INDEX = []
@@ -211,9 +212,25 @@ def match_item(phrase: str):
         group = None  # nothing in that group: fall back to the closest names
     near = [c for c, s in ranked[3:MAX_CHOICES] if s >= top - 2]  # "vectus tank 500 litre": five models tie
     opts = [item_option(c, s) for c, s in ranked[:3 + len(near)]]
-    if top >= WEAK:
-        return {"status": "unsure", "item": None, "options": opts, "group": None}
+    # Only a name that sounds like what was said is offered: on 208 items "rooh afza" scored
+    # 75 on Maaza and Colgate Toothbrush, "fevicol" 55 on Wheel (audit, 12 Dec). "colget" keeps
+    # Colgate, "britania" keeps the Britannia items.
+    close = [o for o, (c, s) in zip(opts, ranked) if s >= WEAK and _sounds_like(tokens, c)]
+    if top >= WEAK and close:
+        return {"status": "unsure", "item": None, "options": close, "group": None}
     return {"status": "unknown", "item": None, "options": opts, "group": None}
+
+
+def _sounds_like(tokens, code):
+    """A word said (3+ letters) is near a word of the item's names, or the words run together are."""
+    said = [t for t in tokens if len(t) >= 3]
+    if not said:
+        return True  # nothing to compare: keep the old rule
+    it = ITEMS_BY_CODE[code]
+    names = [norm(a) for a in it["aliases"] + [it["name"]] if norm(a)]
+    words = {w for a in names for w in a.split()} | {a.replace(" ", "") for a in names}
+    whole = "".join(tokens)
+    return any(fuzz.ratio(t, w) >= WORD_NEAR for t in said + [whole] for w in words)
 
 
 def group_label(group):

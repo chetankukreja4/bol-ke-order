@@ -95,6 +95,11 @@ h2 { margin: 4px 0 10px; font-size: 24px; letter-spacing: -.5px; } h3 { margin: 
 .live:empty::before { content: "● Ready when you are"; color: var(--muted); font-size: 12px; }
 .ask-answer { margin: 0 0 12px; padding: 11px 14px; border-radius: 10px; background: var(--info); border: 1px solid var(--line); color: var(--ink); font-size: 15px; line-height: 1.5; }
 .ask-answer small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+/* Bol-ke-Poochho chips (audit, 12 Dec): the questions can be tapped too */
+.ask-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 12px; }
+.ask-chip { min-height: 44px; border: 1px solid var(--line); background: var(--info); color: var(--ink); border-radius: 30px;
+  padding: 7px 13px; font: inherit; font-size: 13px; cursor: pointer; }
+.ask-chip:hover { border-color: var(--green); }
 .ask-hint { margin: 0 0 12px; }
 #answerLive:empty::before { content: ""; }
 
@@ -225,6 +230,7 @@ button.row-card:hover { background: var(--soft); }
 .dlg .page-h h2 { font-size: 28px; }
 .dlg label { display: block; font-weight: 650; font-size: 12px; margin-top: 8px; }
 .dlg label small { font-weight: 400; color: var(--muted); }
+.dlg label.check { display: flex; align-items: center; gap: 10px; font-size: 13px; } /* box and words apart (audit, 12 Dec) */
 .dlg input, .dlg select, .dlg textarea { margin: 6px 0 6px; font-weight: 400; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .x { border: 1px solid var(--line); background: transparent; color: var(--ink); width: 40px; height: 40px; border-radius: 10px; font-size: 16px; cursor: pointer; }
@@ -526,5 +532,6 @@ body.locked > header, body.locked > nav, body.locked > main { visibility: hidden
 .mic-big, .mic-mid { position: relative; overflow: hidden; }
 .listening::after { content: ""; position: absolute; left: 0; bottom: 0; height: 7px; width: calc(var(--mic-lvl, 0) * 100%);
   background: var(--lime); transition: width .1s linear; }
-@media (max-width: 720px) { .voice-state { top: 74px; font-size: 13px; } } /* the top bar is full on a phone */
+/* on a phone it sat over the header's "Mic: Sarvam AI" pill (audit, 12 Dec): bottom, above the sticky bar */
+@media (max-width: 720px) { .voice-state { top: auto; bottom: calc(104px + env(safe-area-inset-bottom)); font-size: 13px; } }
 @media print { .voice-state { display: none !important; } }

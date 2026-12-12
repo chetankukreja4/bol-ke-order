@@ -442,12 +442,13 @@ function bindMic(btn, { onInterim, onResult }) {
   let ctl = null, t0 = 0, mode = null, y0 = 0, pid = null, capTimer = null;
   const hint = btn.querySelector('.mic-hint');
   const hintText = hint ? hint.textContent : '';
+  btn.setAttribute('aria-pressed', 'false'); // screen readers hear "on" / "off" (Round 4 QA, GAP-06)
   const setHint = (t) => { if (hint) hint.textContent = t; };
   const begin = (m) => {
     stopSpeaking(); // pressing the mic stops the app talking
     ctl = startCapture({ onInterim, onAutoStop: finish, onFail: () => cancel() });
     setMode(m);
-    btn.classList.add('listening');
+    btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true');
     listening++; voiceState('listen');
   };
   function setMode(m) {
@@ -466,7 +467,7 @@ function bindMic(btn, { onInterim, onResult }) {
     const c = ctl; ctl = null; mode = null; pid = null;
     listening = Math.max(0, listening - 1); voiceState(null);
     clearTimeout(capTimer);
-    btn.classList.remove('listening', 'locked');
+    btn.classList.remove('listening', 'locked'); btn.setAttribute('aria-pressed', 'false');
     setHint(hintText);
     const res = await c.stop();
     res.auto = auto;
@@ -485,7 +486,7 @@ function bindMic(btn, { onInterim, onResult }) {
     const c = ctl; ctl = null; mode = null; pid = null;
     listening = Math.max(0, listening - 1); voiceState(null);
     clearTimeout(capTimer);
-    btn.classList.remove('listening', 'locked');
+    btn.classList.remove('listening', 'locked'); btn.setAttribute('aria-pressed', 'false');
     setHint(hintText);
     if (onInterim) onInterim('');
     try { await c.stop(); } catch (_) {}
@@ -631,8 +632,11 @@ async function sendRecording() {
 
 async function parseTranscript() {
   clearTimeout(state.autoTimer);
-  const text = $('trText').value.trim();
+  let text = $('trText').value.trim();
   if (!text) return toast('Pehle order bolein ya likhein');
+  // "Kaun si party? Sharma Traders ya ...?" then just "Sharma Traders": the same question, for that party (GAP-03)
+  const opts = state.askOptions; state.askOptions = null;
+  if (opts && !/\d/.test(text) && text.split(/\s+/).length <= 3) text = `${text} ka order kahan hai?`;
   try {
     const d = await post('/api/parse', {
       text, kind: state.textKind || null, source: state.source || 'typed', test: $('testOrder').checked,
@@ -640,8 +644,9 @@ async function parseTranscript() {
       carry: state.carry || null, // after "Back": same order, same clock
     });
     state.carry = null;
-    if (d.answer) return showAnswer(d.answer.text); // "aaj kitne order baaki hain?": a spoken answer, no order
+    if (d.answer) return showAnswer(d.answer); // "aaj kitne order baaki hain?": a spoken answer, no order
     $('askAnswer').classList.add('hidden'); // an order now: the last answer goes
+    $('answerLive').textContent = ''; // a new order: the last order's heard answer goes (GAP-05)
     state.draft = d;
     if (d.notice === 'unclear') {
       if (state.textKind === 'transcript') return toast('Is transcript mein koi item nahi mila. Text check karein.', 4000);
@@ -654,12 +659,25 @@ async function parseTranscript() {
 }
 
 // Bol-ke-Poochho: the answer to a question about the orders, shown on the order page and spoken
-function showAnswer(text) {
+async function askText(q) {
+  try {
+    const d = await post('/api/parse', { text: q, source: 'typed' });
+    if (d.answer) showAnswer(d.answer);
+    $('askAnswer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) {
+    toast(e.network ? 'Network nahi hai, dobara try karein' : e.message);
+  }
+}
+function showAnswer(a) {
   show('order');
   const b = $('askAnswer');
-  b.innerHTML = `<b>🗣 Jawab</b><div>${esc(text)}</div><small>Aur poochho, ya order bolo.</small>`;
+  const opts = a.options || [];
+  state.askOptions = opts.length ? opts : null; // the next short answer is one of these parties
+  const chips = opts.map((n) => `<button type="button" class="ask-chip" data-party="${esc(n)}">${esc(n)}</button>`).join('');
+  b.innerHTML = `<b>🗣 Jawab</b><div>${esc(a.text)}</div>${chips ? `<div class="ask-chips">${chips}</div>` : ''}<small>${opts.length ? 'Party dabao ya naam bolo.' : 'Aur poochho, ya order bolo.'}</small>`;
+  b.querySelectorAll('[data-party]').forEach((x) => x.onclick = () => { state.askOptions = null; askText(`${x.dataset.party} ka order kahan hai?`); });
   b.classList.remove('hidden');
-  speak(text);
+  speak(a.text);
 }
 
 // ---------------------------------------------------------------- confirm
@@ -1608,16 +1626,7 @@ async function init() {
   $('samplesCount').textContent = (c.test_phrases || []).length || '';
   $('samples').querySelectorAll('.chip').forEach((b) => b.onclick = () => { state.source = 'typed'; showTranscript(c.test_phrases[b.dataset.i].text, false); });
   // Bol-ke-Poochho chips: the same answer as asking aloud
-  document.querySelectorAll('[data-ask]').forEach((b) => b.onclick = async () => {
-    try {
-      const d = await post('/api/parse', { text: b.dataset.ask, source: 'typed' });
-      if (!d.answer) return;
-      showAnswer(d.answer.text);
-      $('askAnswer').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch (e) {
-      toast(e.network ? 'Network nahi hai, dobara try karein' : e.message);
-    }
-  });
+  document.querySelectorAll('[data-ask]').forEach((b) => b.onclick = () => askText(b.dataset.ask));
 
   bindMic($('micOrder'), { onInterim: (t) => ($('liveText').textContent = t), onResult: (r) => { $('liveText').textContent = ''; handleCaptured(r, 'mic'); } });
   answerMic = bindMic($('micAnswer'), { onInterim: (t) => ($('answerLive').textContent = t), onResult: (r) => {
@@ -1713,7 +1722,7 @@ async function init() {
   };
   $('ordFilter').querySelectorAll('button').forEach((b) => b.onclick = () => {
     state.filter = b.dataset.f;
-    $('ordFilter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    $('ordFilter').querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
     renderOrders();
   });
   initItems();

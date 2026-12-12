@@ -16,7 +16,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=34">
+<link rel="stylesheet" href="/static/style.css?v=35">
 </head>
 <body class="locked">
 <header class="top no-print">
@@ -46,7 +46,7 @@
   <div class="grid-2">
     <section class="card panel" aria-labelledby="voiceTitle">
       <h3 id="voiceTitle">Bolo ya recording daalo</h3>
-      <button id="micOrder" class="mic-big" aria-label="Hold and speak the order, or tap once to lock recording on">
+      <button id="micOrder" class="mic-big" aria-label="Order boliye: daba ke rakhein, ya ek baar dabayein aur bolte rahein">
         <span class="mic-icon">🎤</span>
         <span class="mic-label">Order bolo</span>
         <span class="mic-hint">Dabaye rakho aur bolo · ya ek baar dabao = lock 🔒</span>
@@ -202,11 +202,11 @@
       <span id="ordCounts" class="ord-counts"></span>
     </div>
     <div class="seg" id="ordFilter" role="tablist">
-      <button data-f="all" class="on">All</button>
-      <button data-f="today">Aaj jaana</button>
-      <button data-f="confirmed">Pending</button>
-      <button data-f="dispatched">Dispatched</button>
-      <button data-f="cancelled">Cancelled</button>
+      <button data-f="all" class="on" role="tab" aria-selected="true">All</button>
+      <button data-f="today" role="tab" aria-selected="false">Aaj jaana</button>
+      <button data-f="confirmed" role="tab" aria-selected="false">Pending</button>
+      <button data-f="dispatched" role="tab" aria-selected="false">Dispatched</button>
+      <button data-f="cancelled" role="tab" aria-selected="false">Cancelled</button>
     </div>
     <div id="orders" class="list"></div>
   </section>
@@ -432,6 +432,6 @@
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
 <div id="voiceState" class="voice-state hidden" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=50"></script>
+<script src="/static/app.js?v=51"></script>
 </body>
 </html>

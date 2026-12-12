@@ -523,6 +523,10 @@ def parse(body: TextIn):
     again = _asks_repeat(text, draft)
     if again:  # "ABC ka pichla order dobara, parso"
         return _repeat_draft(again, body.source, body.test, body.elapsed, parse_date(text))
+    if body.source != "upload" and not draft["lines"] and ask.is_question(text):
+        # "Sabse zyada kya bik raha hai?"-like questions it has no answer for: say what it can answer,
+        # not "Awaaz saaf nahi aayi" (Round 4 QA, 13 Dec, GAP-04)
+        return {"answer": {"kind": "help", "text": ask.HELP}}
     draft["stats"] = pilot.new_stats(body.source, draft, body.test, body.elapsed, body.carry)
     draft["draft_id"] = uuid.uuid4().hex
     _note_missed(draft, body.test)

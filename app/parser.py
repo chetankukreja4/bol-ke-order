@@ -60,7 +60,9 @@ _STOP = {norm(w) for w in [
     "deliver", "delivery", "bhejiye", "pe", "par", "liye", "wahi", "vahi", "same", "naya", "nahi",
     "no", "galat", "sorry", "matlab", "mtlb", "aap", "ap", "hum", "humko", "mujhe", "unko", "ab",
     # "Powder ka ek carton laga do", "atta ki quantity paanch kar do" (QA report, 12 Dec)
-    "laga", "lagao", "lagado", "lagana", "lagaiye", "lagaye", "quantity", "qty", "add", "lekin", "magar", "but"]}
+    "laga", "lagao", "lagado", "lagana", "lagaiye", "lagaye", "quantity", "qty", "add", "lekin", "magar", "but",
+    # "2 carton Colgate bhi jodo" (Round 4 QA, 13 Dec): the verb is never part of the item
+    "jod", "jodo", "jodna", "jodiye", "jodie", "jodd", "joddo"]}
 
 # Words that point back to the item said just before ("uski bees peti").
 _REF = {norm(w) for w in ["uski", "uska", "uske", "usmein", "usme", "usmen", "isme", "ismein", "ismen",

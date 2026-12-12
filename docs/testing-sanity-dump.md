@@ -190,3 +190,4 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `main` | 1807e3b (PR #69) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=49`, `style.css?v=34`, "Under the hood" on the page; in the container `dispatch_parts` reads "Order 4 mein se 5 carton Lux auto se gaya" as 5 of the Lux line, "Order 6 gaya" as no part (live data not touched) | 701 |
 | 12 Dec 2026 | `docs/after-69` | 1dee371 + this log | pushed, PR opened for the #69 deploy log (owner asked: PR and merge) | 701 |
 | 12 Dec 2026 | `main` | 4998920 (PR #70) | CI passed, merged (docs only, no VPS rebuild) | 701 |
+| 13 Dec 2026 | `fix/round4-qa-dec13` | (this branch) | full suite before the PR: Round 4 QA fixes + deck Slide 7 | 707 |

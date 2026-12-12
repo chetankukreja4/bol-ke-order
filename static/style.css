@@ -538,3 +538,5 @@ body.locked > header, body.locked > nav, body.locked > main { visibility: hidden
 /* on a phone it sat over the header's "Mic: Sarvam AI" pill (audit, 12 Dec): bottom, above the sticky bar */
 @media (max-width: 720px) { .voice-state { top: auto; bottom: calc(104px + env(safe-area-inset-bottom)); font-size: 13px; } }
 @media print { .voice-state { display: none !important; } }
+/* 320 px phones: the five order filters wrap instead of running 2 px past the edge (Round 4 QA, GAP-06) */
+@media (max-width: 350px) { .seg { flex-wrap: wrap; } .seg button { flex: 1 1 auto; padding: 0 6px; } }

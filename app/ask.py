@@ -6,6 +6,11 @@ answered only from what is in the database; anything else is not a question for 
     "Sharma Traders ka order gaya kya?"   -> that party's newest order: gone, part gone or waiting
     "aaj kya jaana hai?" / "kal ki loading" -> what to load that day, added up per item
     "aaj kitne order aaye?"               -> orders taken today, gone and left
+    "sabse zyada kya bik raha hai?"       -> the items in the most orders, last 7 days (13 Dec)
+    "aaj kitne bill Busy mein gaye?"      -> orders put in a Busy / Tally bill file today (13 Dec)
+    "Lux ka kitna stock bacha hai?"       -> stock, rate and udhaar live in Busy / Tally: said so (13 Dec)
+
+Any other question that makes no order gets HELP (main.parse), never "Awaaz saaf nahi aayi".
 
 An order is never taken for a question: a line with a quantity ("Sharma ko 10 carton Lux") is an
 order, whatever else is said. Practice orders count (the demo has only those); cancelled ones do not.
@@ -20,15 +25,24 @@ from .parser import extract_rules, today
 from .textnorm import norm
 
 _Q = r"\b(kitne|kitna|kitni|kya|kahan|kaha|kidhar|kab|kaun|kaunse|konse|kon|batao|bata|bataiye|status)\b"
-_PENDING = r"\b(baki|bakaya|pending|bache|bacha|bachi|reh|rah)\b"
+_PENDING = r"\b(baki|pending|bache|bacha|bachi|reh|rah)\b"
 _GONE = r"\b(gaya|gya|gaye|gye|gayi|gai|nikla|nikle|bheja|bheje|dispatch|pahuncha|pohcha|chala)\b"
 _WHERE = r"\b(kahan|kaha|kidhar|status|kab)\b"
 _LOAD = (r"\b(loading|load|lod|jana|jaana|jayega|jaega|jaenge|jayenge|nikalna|nikalne|bhejna|bhejne|"
          r"dispatch|ladna|ladega)\b")
 _CAME = r"\b(aye|aaye|mile|bane|liye|aya|aaya|hue)\b"
 _ORDER = r"\b(order|ordar|orders|ardar|maal|mal)\b"
+# Not kept in this app (Round 4 QA, 13 Dec): "Lux ka kitna stock bacha hai?" had been read as pending orders.
+_OUTSIDE = r"\b(" + "|".join(sorted({norm(w) for w in [
+    "stock", "stok", "godown", "godaam", "godam", "inventory", "rate", "bhaav", "bhav", "daam", "keemat", "kimat",
+    "price", "udhaar", "udhar", "udhaari", "bakaya", "payment", "paisa", "paise", "hisaab", "balance", "outstanding"]})) + r")\b"
+_SELLS = r"\b(bik|bikta|bikti|bikte|bika|biki|bikra|bikri|sale|top|chalta|chalti)\b"
+_MOST = r"\b(sabse|zyada|jyada|jada|top|most)\b"
+_BILL = r"\b(bil|bils|billing|biling|busy|bizi|taly)\b"
+OUTSIDE = ("Stock, rate aur udhaar Busy ya Tally mein rehte hain, is app mein nahi. Yahan poochh sakte hain: "
+           "kitne order baaki hain, aaj kya jaana hai, ya kisi party ka order gaya kya.")
 HELP = ("Ye sawaal samajh nahi aaya. Aise poochh sakte hain: aaj kya jaana hai, kitne order baaki hain, "
-        "ya Sharma ka order gaya kya.")
+        "Sharma ka order gaya kya, ya sabse zyada kya bik raha hai.")
 
 
 def _n(v):
@@ -137,6 +151,30 @@ def _came_today():
     return f"Aaj {len(mine)} order aaye: {gone} gaye, {len(mine) - gone} baaki."
 
 
+def _top_items(days=7):
+    from . import reports
+    rows = reports.demand(_orders(), today(), days=days, practice=True)["items"][:3]
+    if not rows:
+        return f"Pichhle {days} din mein koi order nahi aaya."
+    said = ", ".join(f"{_short(r['name'])} ({r['orders']} order, {_n(r['total'])} {r['unit']})" for r in rows)
+    return f"Pichhle {days} din mein sabse zyada order: {said}."
+
+
+def _bills_today():
+    d = today().isoformat()
+    orders = _orders()
+    busy = sum(1 for o in orders if str(o.get("busy_exported_at") or "")[:10] == d)
+    tally = sum(1 for o in orders if str(o.get("tally_billed_at") or "")[:10] == d)
+    left = sum(1 for o in orders if not o.get("busy_exported_at") and not o.get("tally_billed_at"))
+    return (f"Aaj Busy file mein {busy} order gaye, Tally file mein {tally}. "
+            f"Kisi bill file mein abhi nahi: {left} order.")
+
+
+def is_question(text: str) -> bool:
+    """Said like a question: a question word, or ends in "?"."""
+    return bool(re.search(_Q, norm(text)) or text.strip().endswith("?"))
+
+
 def answer(text: str):
     """The spoken answer to a question about the orders, or None when the words are not one."""
     t = norm(text)
@@ -148,11 +186,18 @@ def answer(text: str):
     rules = extract_rules(text)
     if any(ln.get("qty") is not None for ln in rules["lines"]):
         return None  # a quantity: an order, not a question
+    if re.search(_OUTSIDE, t):
+        return {"kind": "outside", "text": OUTSIDE}
+    if re.search(_SELLS, t) and (re.search(_MOST, t) or re.search(r"\bkya\b", t)):
+        return {"kind": "top", "text": _top_items()}
+    if re.search(_BILL, t):
+        return {"kind": "bills", "text": _bills_today()}
     day = today() + timedelta(days=1) if re.search(r"\bkal\b", t) else today()
     party, _ = find_party(text)
     if party["status"] == "choose" and (re.search(_GONE, t) or re.search(_WHERE, t) or re.search(_ORDER, t)):
-        names = " ya ".join(o["name"] for o in party["options"][:3])
-        return {"kind": "party", "text": f"Kaun si party? {names}?"}
+        opts = [o["name"] for o in party["options"][:3]]
+        # the page shows these as chips, and the next short answer ("Sharma Traders") is the party (GAP-03)
+        return {"kind": "party", "text": f"Kaun si party? {' ya '.join(opts)}?", "options": opts}
     if party["status"] == "ok" and (re.search(_GONE, t) or re.search(_WHERE, t) or re.search(_PENDING, t)
                                     or re.search(_ORDER, t)):
         return {"kind": "party", "text": _party_status(party["party"])}

@@ -153,6 +153,7 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/final-audit-v3` | on 5f9cc80, not committed | **695 passed** | Master Audit v3: off-list suggestions, later orders in "aaj kitne baaki", chips, pill, checkbox (+2 tests) |
 | 12 Dec 2026 | `fix/final-audit-v3` | on 9cb6d5b, not committed | **695 passed** | after the demo rehearsal and demo-script fixes (docs only) |
 | 12 Dec 2026 | `feat/voice-partial-dispatch` | on 1fdbf4b, not committed | **701 passed** | Action Plan v2 rest: part dispatch by voice (+6 tests), Under the hood, 375px |
+| 12 Dec 2026 | `docs/after-69` | 1dee371 | **701 passed** | before the docs PR for the #69 deploy log |
 
 ## Push log (every push, PR, merge, deploy)
 
@@ -173,3 +174,4 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `main` | 1fdbf4b (PR #68) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=48`, `style.css?v=33`, 3 Poochho chips on the page; in the container (208 items) "rooh afza" / "fevicol sh" unknown, "colget" → Colgate, "britania" → the two Britannia items | 695 |
 | 12 Dec 2026 | `feat/voice-partial-dispatch` | pushed, PR #69; CI passed (pytest, compose) | | 701 |
 | 12 Dec 2026 | `main` | 1807e3b (PR #69) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=49`, `style.css?v=34`, "Under the hood" on the page; in the container `dispatch_parts` reads "Order 4 mein se 5 carton Lux auto se gaya" as 5 of the Lux line, "Order 6 gaya" as no part (live data not touched) | 701 |
+| 12 Dec 2026 | `docs/after-69` | 1dee371 + this log | pushed, PR opened for the #69 deploy log (owner asked: PR and merge) | 701 |

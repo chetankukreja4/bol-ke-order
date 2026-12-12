@@ -9,7 +9,7 @@ import uuid
 
 from .catalog import ITEMS_BY_CODE, PARTIES, PARTIES_BY_CODE, UNITS
 from .matcher import choose_from, find_party, option_number, group_label, item_option, match_item, party_option
-from .parser import extract_rules, is_confirm, is_correction, is_leave_it, parse_date, quantities_in, stated_quantities, today
+from .parser import date_spans, extract_rules, is_confirm, is_correction, is_leave_it, parse_date, quantities_in, stated_quantities, today
 from .textnorm import norm, numbers_in, readable
 
 
@@ -125,9 +125,11 @@ def build_draft(transcript: str, call: bool = False):
         "party": {"status": data["party"]["status"], "party": data["party"]["party"],
                   "options": data["party"]["options"]},
         "delivery": data["delivery"],
-        "lines": _merge_repeats(settle_generics([make_line(r) for r in data["lines"]]), merged := []),
+        "lines": _merge_repeats(settle_generics(_drop_pack_sizes([make_line(r) for r in data["lines"]])), merged := []),
         "notice": None,
         "warning": TWO_PARTIES if data.get("two_parties") else None,
+        "bad_date": None if data["delivery"] else next(
+            (label for _, (day, label, _u) in date_spans(norm(transcript).split()) if day is None), None),
     }
     if not draft["lines"]:
         draft["notice"] = "unclear"
@@ -203,7 +205,9 @@ def next_question(d):
                     "text": f"{_short(ln['item']['name'])} {_fmt_qty(ln['qty'])} {ln['unit']} bola, par bill "
                             f"{want} mein banta hai. Kitne {want} likhun?"}
     if not d["delivery"]:
-        return {"type": "date", "line_id": None, "options": [], "text": "Delivery kab? Aaj, kal ya parso?"}
+        gone = d.get("bad_date")  # "10 December" on the 12th: say why it is asked (QA report 4, bug 7)
+        why = f"{gone.title()} wala din nikal gaya ya sahi nahi. " if gone else ""
+        return {"type": "date", "line_id": None, "options": [], "text": f"{why}Delivery kab? Aaj, kal ya parso?"}
     return None
 
 
@@ -257,6 +261,22 @@ def _without_name(text, name):
     return out
 
 
+def _drop_pack_sizes(lines):
+    """"2 carton Tide 1kg": the "1kg" right after Tide is its pack size, not a nameless "1 kg ?" line
+    (QA report 4, bug 4)."""
+    out = []
+    for ln in lines:
+        prev = out[-1] if out else None
+        if prev and prev["item"] and not ln["item_text"] and ln["qty"] is not None and ln["unit"] \
+                and not ln.get("qty_alts"):
+            packs = _PACK_RE.findall(prev["item"]["name"])
+            if any(float(num) == float(ln["qty"]) and re.fullmatch(_PACK_SAID[u.lower()], ln["unit"], re.I)
+                   for num, u in packs):
+                continue
+        out.append(ln)
+    return out
+
+
 def _line(d, line_id):
     return next((l for l in d["lines"] if l["id"] == line_id), None)
 
@@ -265,6 +285,19 @@ def _set_qty(line, values):
     vals = list(dict.fromkeys(values))
     line["qty"], line["qty_alts"] = (vals[0], []) if len(vals) == 1 else (None, vals)
     _refresh_line(line)
+
+
+def _named_line(d, text):
+    """The order line an answer like "Fortune Refined Oil" (a name, no quantity) points at, or None."""
+    said = extract_rules(text)["lines"]
+    if len(said) != 1 or said[0]["qty_values"] or not said[0]["item_text"]:
+        return None
+    m = match_item(said[0]["item_text"])
+    code = m["item"]["code"] if m["item"] else None
+    hit = [l for l in d["lines"] if l["item"] and l["item"]["code"] == code] if code else []
+    if not hit and m["group"]:
+        hit = [l for l in d["lines"] if l["group"] == m["group"]]
+    return hit[0] if len(hit) == 1 else None
 
 
 def _apply_correction(d, text):
@@ -286,6 +319,8 @@ def _apply_correction(d, text):
     if target is None and len(d["lines"]) == 1:
         target = d["lines"][0]
     if target is None:
+        if nums:  # kept for the next answer, which names the item (QA report 4, bug 3)
+            d["pending_qty"] = {"qty": nums[-1], "unit": rest["lines"][0]["unit"] if rest["lines"] else None}
         d["say"] = "Kis item ki quantity badalni hai? Item ka naam bolein."
         return d, False
     if nums:
@@ -553,6 +588,16 @@ def answer(d, text: str):
 def _answer(d, text: str):
     text = readable(text or "").strip()
     d["notice"] = None
+    pending = d.pop("pending_qty", None)  # a quantity said before "Kis item...?", good for one answer only
+    if pending and text:
+        target = _named_line(d, text)
+        if target is not None:
+            _set_qty(target, [pending["qty"]])
+            if pending.get("unit"):
+                target["unit"] = pending["unit"]
+            d["last_line_id"] = target["id"]
+            _count(d, "corrections")
+            return finish(d), "updated"
     if not text:
         d["say"] = "Awaaz saaf nahi aayi, dobara bolein."
         return d, "repeat"
@@ -675,6 +720,8 @@ def _answer(d, text: str):
                 _set_qty(target, [int(total) if total.is_integer() else total])
                 _count(d, "corrections")
                 return finish(d), "updated"
+            if len(new) == 1 and new[0]["qty"] is not None:  # "aath carton": the next answer names the item
+                d["pending_qty"] = {"qty": new[0]["qty"], "unit": new[0]["unit"]}
             finish(d)
             d["say"] = f"Kis item ki quantity hai? Item ka naam bolein. {_tail(d)}"
             return d, "repeat"

@@ -504,3 +504,11 @@ body.locked > header, body.locked > nav, body.locked > main { visibility: hidden
 @media (pointer: coarse) {
   .seg button, .btn-sm, .btn-xs { min-height: 44px; }
 }
+
+/* QA report 4 (12 Dec) */
+@media (max-width: 860px) { .top .lock-btn { margin-left: 8px; order: 2; } } /* next to the theme button */
+/* 375 px: the badges go under the order text, which keeps the full width (bug 15) */
+@media (max-width: 420px) {
+  #orders .row-card, #pending .row-card { flex-wrap: wrap; row-gap: 6px; }
+  #orders .rc-main, #pending .rc-main { flex: 1 1 100%; }
+}

@@ -84,8 +84,9 @@ def test_day_of_month_is_a_date_not_a_line():
     assert when >= today().isoformat() and when.endswith("-03")
     d = build_draft("एबीसी को 5 कार्टन लक्स 15 तारीख को")
     assert _lines(d) == [("SP01", 5, "carton")] and d["delivery"]["date"].endswith("-15")
-    d = build_draft("ABC ko 5 carton lux 3 december")
-    assert _lines(d) == [("SP01", 5, "carton")] and d["delivery"]["date"].endswith("-12-03")
+    ahead = (today().replace(day=1) + timedelta(days=62)).replace(day=3)  # a month name two months on
+    d = build_draft(f"ABC ko 5 carton lux 3 {ahead.strftime('%B').lower()}")
+    assert _lines(d) == [("SP01", 5, "carton")] and d["delivery"]["date"] == ahead.isoformat()
     assert parse_date("31 tarikh")["date"].endswith("-31")  # in a 30-day month: the next one with a 31st
 
 

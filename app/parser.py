@@ -119,6 +119,8 @@ def _day_of_month(toks, i):
         except ValueError:  # "30 february", "32 december"
             return None, label, span
         if d < t and not year:
+            if (t - d).days <= 60:  # "10 December" on the 12th: gone by, not next year (QA report 4, bug 7)
+                return None, label, span
             try:
                 d = date(t.year + 1, _MONTHS[nxt], v)
             except ValueError:  # "29 Feb" with no leap year next
@@ -620,9 +622,15 @@ def _call_talk(item):
     return len(item) > 3 and match_item(" ".join(item))["status"] == "unknown"
 
 
+_MINUS_RE = re.compile(r"(?:(?<=^)|(?<=[\s,;(]))-\d+(?:\.\d+)?(?![\w.])")
+
+
 def extract_rules(text: str, call: bool = False):
     """call=True for an uploaded recording or a pasted call transcript; a long one is
     full of talk. A spoken or typed order keeps every line and asks about it."""
+    # "-5 carton Lifebuoy" (typed): no such quantity; the item stays and its quantity is asked
+    # (it was dropped without a word: QA report 4, bug 7). "10 - 12 carton" (a range) is untouched.
+    text = _MINUS_RE.sub(" ", text)
     # a whole call: many words, or many turns (Sarvam puts each speaker turn on its own line)
     long_call = call and (len(norm(text).split()) > LONG_CALL or text.count("\n") >= 6)
     party_res, party_phrase = find_party(text)

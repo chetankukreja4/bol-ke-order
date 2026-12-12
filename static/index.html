@@ -16,7 +16,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=29">
+<link rel="stylesheet" href="/static/style.css?v=30">
 </head>
 <body class="locked">
 <header class="top no-print">
@@ -24,6 +24,7 @@
   <div class="top-right">
     <div id="pills" class="pills"></div>
     <button id="themeBtn" class="theme-btn" aria-label="Switch to dark theme" title="Light / dark theme">🌙</button>
+    <button id="lockBtn" class="theme-btn lock-btn hidden" type="button" aria-label="App band karo (PIN se khulega)" title="App band karo">🔒</button>
   </div>
 </header>
 
@@ -168,6 +169,7 @@
           <button id="dnEdit" class="btn btn-outline">✎ Badlo</button>
           <button id="dnCancel" class="btn btn-danger">✗ Cancel karo</button>
         </div>
+        <button id="dnUndo" class="btn btn-outline full hidden">↩ Aaj ka dispatch wapas lo (galti se gaya)</button>
         <button id="dnClose" class="btn btn-outline full hidden">⏹ Baaki maal nahi jaayega (order band karo)</button>
         <div id="dnWrong" class="wrong"></div>
       </details>
@@ -408,6 +410,6 @@
   </form>
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=42"></script>
+<script src="/static/app.js?v=43"></script>
 </body>
 </html>

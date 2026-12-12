@@ -52,6 +52,31 @@ Tests: `tests/test_qa_pass3_dec12.py` (T). Browser: checked on a scratch DB with
 Owner, from this report: the report has the **live shop PIN in plain text**. Do not share the report, and change
 the PIN right after the finale.
 
+## QA pass 4 (12 Dec 2026): `qa2.0.pdf` (15 bugs)
+
+Branch `fix/qa-pass4-dec12`. Tests: `tests/test_qa_pass4_dec12.py` (T). Browser: scratch DB with a test PIN (B).
+The report again has the **live shop PIN in plain text**: do not share it; change the PIN after the finale.
+
+| Bug | Sev | What the report said | Status | How it is checked |
+|---|---|---|---|---|
+| 1 | Critical | deltaxtool.com / www.deltaxtool.com do not resolve | **owner** (DNS; .com is not ours) | none |
+| 2 | Critical | The app heard its own "Haan pakka bolein" and saved / dispatched by itself | fixed: the app opens the mic only 0.8 s after its voice ends; an answer from a mic the app opened itself that has only words the app just said is not acted on ("Suna: ... shayad app ki apni awaaz thi"). A tap on the mic or button still works | B (echo check function). **Real phone on speaker not tested** |
+| 3 | High | "nahi, aath carton" changed the wrong thing / "pehle se order mein hai" | fixed: after "Kis item...?", naming the item applies the 8 carton. Typed "nahi, aath carton" right after an item was already right. "8 carton Tata Tea" and "? carton Lifebuoy" could not be made again with typed text (likely heard by the mic) | T |
+| 4 | High | "Speaker 1 00:03 ..." kept, "Tide 1kg" made a "1 kg ?" line | fixed: label + time on one line removed; a pack size right after its item is not a line | T |
+| 5 | High | A dispatch cannot be undone | fixed: "↩ Galti se bheja? Wapas lo" after a dispatch, and "Aaj ka dispatch wapas lo" on the parchi (same day only; the last part only) | T + B |
+| 6 | High | No Lock / Logout button | fixed: 🔒 in the header when the shop has a PIN (logout, back to the PIN page) | T + B |
+| 7 | Medium | -5 dropped; 99999999 accepted; "10 December" accepted | fixed: a minus quantity keeps the item and asks how much; a day gone in the last 60 days asks for delivery and says why. 99999999 was **already asked** before saving ("bahut zyada") | T |
+| 8 | Medium | A .txt upload said "Awaaz saaf nahi aayi" | fixed: "Sirf audio file daalein" before uploading | B |
+| 9 | Medium | "Sahi tha" on a practice order said "Pilot mein gina" | fixed: "Order #N (practice): sahi tha" | B |
+| 10 | Medium | Reload on Step 2 loses the order | fixed (warning): the browser asks before leaving with an unsaved order. Restoring the order after a reload: **deferred** | code read (the pane shows no such dialog) |
+| 11 | Medium | PIN lock gone after a reload | fixed: the wait and the off button come back after a reload | B |
+| 12 | Low | Parchi from Orders lit Home | fixed: Orders stays lit | B |
+| 13 | Low | Empty search said "Abhi koi order nahi" | fixed: '"zzz" se koi order nahi mila.' | B |
+| 14 | Low | Typed mode kept the "Call ka transcript" heading | fixed: "Order likho" | B |
+| 15 | Low | Nested button in upload; 375 px row squeezed | upload: **already ok** (a label with a hidden file input, as suggested); 375 px: fixed, badges go under the text (row text 298 px) | B |
+
+Flow doc differences (PIN dots, self pickup, "Thoda bheja", typed dispatch not in the doc): for the owner to update the doc.
+
 ## Run log (every full `pytest` run)
 
 | Date | Branch | Commit | Result | Note |
@@ -60,6 +85,9 @@ the PIN right after the finale.
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | on 90a4986, not committed | 658 passed, 4 failed | 3 CSV header tests (new BOM) and `/docs` hit the new path redirect; fixed |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | on 90a4986, not committed | **662 passed** | all green |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | on 90a4986, not committed | **662 passed** | after the docs; ready to commit |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` | on 3a75b7b, not committed | 289 passed, 1 failed (stopped at first) | dispatch lines showed the new line index; hidden |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` | on 3a75b7b, not committed | 661 passed, 1 failed | "3 december" test assumed next year; now uses a month ahead |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` | on 3a75b7b, not committed | **678 passed** | all green |
 
 ## Push log (every push, PR, merge, deploy)
 
@@ -69,3 +97,5 @@ the PIN right after the finale.
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | c36ba2f | pushed, PR #64 opened (not merged) | 662 |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` | c36ba2f | **deployed to the VPS from the branch** (owner asked; not merged). Live check: `app.js?v=42`, `style.css?v=29`, `/orders` → `/#orders`, `/docs` 404, `/api` 401 without PIN, container healthy | 662 |
 | 12 Dec 2026 | `fix/qa-pass3-dec12` → `main` | PR #64 merge | CI passed (pytest + compose); merged on the owner's ask; VPS switched back to `main` and rebuilt | 662 (local and CI) |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` | 543f93b | pushed, PR #65 opened; CI passed (pytest + compose) | 678 |
+| 12 Dec 2026 | `fix/qa-pass4-dec12` → `main` | PR #65 merge | merged on the owner's ask; VPS pulled `main` and rebuilt | 678 (local and CI) |

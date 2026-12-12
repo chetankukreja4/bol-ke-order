@@ -121,7 +121,7 @@ async def shop_pin(request, call_next):
     Without BKO_PIN the app stays open (it must start with no keys)."""
     pin = os.getenv("BKO_PIN", "").strip()
     path = request.url.path
-    if pin and path.startswith("/api/") and path != "/api/login":
+    if pin and path.startswith("/api/") and path not in ("/api/login", "/api/session"):
         if not _session_ok(request.cookies.get(PIN_COOKIE, ""), pin):
             return JSONResponse({"detail": "PIN chahiye", "error": "pin"}, status_code=401)
     resp = await call_next(request)
@@ -180,6 +180,14 @@ def _client(request):
 
 class PinIn(BaseModel):
     pin: str = Field(max_length=64)
+
+
+@app.get("/api/session")
+def session(request: Request):
+    """Open to all: does this shop use a PIN, and is this phone already in? The page asks this
+    first, so a locked app shows the PIN screen without a 401 in the browser console (12 Dec)."""
+    pin = os.getenv("BKO_PIN", "").strip()
+    return {"pin": bool(pin), "ok": not pin or _session_ok(request.cookies.get(PIN_COOKIE, ""), pin)}
 
 
 @app.post("/api/login")

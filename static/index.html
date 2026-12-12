@@ -424,6 +424,7 @@
   <form id="pinForm" class="pin-card" autocomplete="off" novalidate>
     <h2 id="pinTitle">Shop PIN daalein</h2>
     <p class="fine">Ye app dukaan ke PIN se khulta hai.</p>
+    <input type="text" name="username" autocomplete="username" value="shop" hidden aria-hidden="true" tabindex="-1">
     <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" aria-label="Shop PIN" placeholder="PIN (sirf number)">
     <button id="pinGo" class="btn" type="submit">Kholo</button>
     <p id="pinMsg" class="pin-msg" role="alert"></p>
@@ -431,6 +432,6 @@
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
 <div id="voiceState" class="voice-state hidden" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=49"></script>
+<script src="/static/app.js?v=50"></script>
 </body>
 </html>

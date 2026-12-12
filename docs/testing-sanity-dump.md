@@ -134,6 +134,19 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 5 Under the hood | Footer `<details>`, checked at 375px |
 | 6 Version, tests, deploy | `app.js?v=49`, `style.css?v=34`; 701 passed |
 
+## Second `demo.cmd` rehearsal + console 401 (12 Dec 2026, evening)
+
+| Check | Result |
+|---|---|
+| Demo script 1-4 through the app (fresh `demo.py`, PR #69 code) | Every answer as written; #6 ABC, #7 Jain saved; "Order 6 gaya" dispatches; "ABC ka maal gaya" after that picks #5 (the only open ABC order) |
+| Part dispatch by voice | "Order 5 mein se 2 carton Maggi tempo se gaya": read-back with the balance, order 5 stays pending (5 / 1 left) |
+| Bill box | Busy and Tally: orders 6, 7 (seed orders are practice orders, never billed: so order 5's part is not in it, by design) |
+| 375px | Chip answers, every tab 375 wide, no console error |
+| Busy import (COMP0002) | "Sale : 2", Add New Voucher ticked, "imported Successfully"; Sales list: 1/2026-27 ABC Traders Lux 8, Fortune 5; 2/2026-27 Jain Brothers Colgate 4, Parle-G 2 |
+| Tally import (folder 100000) | "Import completed successfully"; Day Book: Sales 7 ABC Traders 1,675.00, 8 Jain Brothers 3,050.00 |
+| Left in the demo companies | Busy 1 and 2/2026-27, Tally Sales 7 and 8 (owner decides) |
+| Live report: 401 + password-form warning on the PIN screen | Fixed (`/api/session`, hidden username); PIN server: only `/api/session 200` before the PIN |
+
 ## Run log (every full `pytest` run)
 
 | Date | Branch | Commit | Result | Note |
@@ -154,6 +167,7 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `fix/final-audit-v3` | on 9cb6d5b, not committed | **695 passed** | after the demo rehearsal and demo-script fixes (docs only) |
 | 12 Dec 2026 | `feat/voice-partial-dispatch` | on 1fdbf4b, not committed | **701 passed** | Action Plan v2 rest: part dispatch by voice (+6 tests), Under the hood, 375px |
 | 12 Dec 2026 | `docs/after-69` | 1dee371 | **701 passed** | before the docs PR for the #69 deploy log |
+| 12 Dec 2026 | `fix/pin-console-401` | on 4998920, not committed | **702 passed** | open /api/session, no 401 on the PIN screen (+1 test); after the second rehearsal |
 
 ## Push log (every push, PR, merge, deploy)
 
@@ -175,3 +189,4 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `feat/voice-partial-dispatch` | pushed, PR #69; CI passed (pytest, compose) | | 701 |
 | 12 Dec 2026 | `main` | 1807e3b (PR #69) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=49`, `style.css?v=34`, "Under the hood" on the page; in the container `dispatch_parts` reads "Order 4 mein se 5 carton Lux auto se gaya" as 5 of the Lux line, "Order 6 gaya" as no part (live data not touched) | 701 |
 | 12 Dec 2026 | `docs/after-69` | 1dee371 + this log | pushed, PR opened for the #69 deploy log (owner asked: PR and merge) | 701 |
+| 12 Dec 2026 | `main` | 4998920 (PR #70) | CI passed, merged (docs only, no VPS rebuild) | 701 |

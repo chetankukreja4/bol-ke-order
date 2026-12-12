@@ -75,7 +75,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 
 (Time ho to: Display → Sales register / Day Book mein naye bill dikhao.)
 
-**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy aur Tally ka hisaab alag hai: Busy file lene ke baad bhi Tally box mein wahi orders aate hain. "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye hai, usse bill nahi banta.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Busy aur Tally dono demo companies mein 12 Dec raat 0 bill hain.)
+**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy aur Tally ka hisaab alag hai: Busy file lene ke baad bhi Tally box mein wahi orders aate hain. "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye hai, usse bill nahi banta.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. 12 Dec shaam ki rehearsal ke 2-2 bill dono demo companies mein hain: Busy 1 aur 2/2026-27, Tally Sales 7 aur 8. Stage se pehle hata do, ya jury ko "kal ki rehearsal" bata ke dikhao.)
 
 ## 5. Business (45 sec)
 
@@ -91,7 +91,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 ## Jury ke sawaal (chhote jawab)
 
 - **Shor mein?** Hold-to-talk, read-back har line ka; samajh na aaye to "Awaaz saaf nahi aayi, dobara bolein". Phone mic shor mein abhi poora test nahi hua — sach bolo.
-- **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 701 automated tests har change pe chalte hain.
+- **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 702 automated tests har change pe chalte hain.
 - **Call recording?** Upload ho sakti hai (WhatsApp voice note, call); customer ki consent zaroori, app yaad dilata hai.
 - **Busy ke alawa?** TallyPrime bhi: "⬇ Aaj ke Tally bills" se seedha sales voucher (rate Tally ke selling price se). List Excel template se bhi; "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye. Busy pehla kyunki pilot dukaan Busy pe hai.
 - **Data kahan?** Dukaan ke apne server/laptop pe SQLite; PIN ke peeche; backup/restore Pilot tab se.

@@ -16,7 +16,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=33">
+<link rel="stylesheet" href="/static/style.css?v=34">
 </head>
 <body class="locked">
 <header class="top no-print">
@@ -374,7 +374,20 @@
   </section>
 </section>
 
-<footer class="foot no-print"><span>Bol-ke-Order · Scaler Round 2 prototype</span><span>Speak. Check. Confirm.</span></footer>
+<footer class="foot no-print">
+  <details class="uth">
+    <summary>⚙ Under the hood</summary>
+    <ul>
+      <li><b>No LLM in the order path:</b> own rule parser; unsure means it asks, never guesses</li>
+      <li><b>208 kirana items</b> + the names the shop teaches it after confirm</li>
+      <li><b>Busy 21 &amp; TallyPrime</b> bill files, imported straight in</li>
+      <li><b>Voice:</b> Sarvam, then the phone's recogniser, then typing; Hindi voice works offline (Piper)</li>
+      <li><b>Offline:</b> an order saved without network is kept and sent later</li>
+      <li><b>700+ automated tests</b> on every change</li>
+    </ul>
+  </details>
+  <span>Bol-ke-Order · Speak. Check. Confirm.</span>
+</footer>
 </main>
 
 <!-- add / edit item -->
@@ -418,6 +431,6 @@
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
 <div id="voiceState" class="voice-state hidden" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=48"></script>
+<script src="/static/app.js?v=49"></script>
 </body>
 </html>

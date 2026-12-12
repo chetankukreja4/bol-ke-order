@@ -55,6 +55,8 @@ Dispatch tab → mic:
 
 > **"Order 6 gaya, rickshaw se"** (pehla bola hua ABC order; fresh `demo.cmd` mein wo #6 hota hai)
 
+Thoda maal bhi awaaz se (time ho to): **"Order 5 mein se 2 carton Maggi tempo se gaya"** → *"Order 5 ABC Traders mein se 2 carton Maggi Noodles tempo se gaya. Baaki rahega 5 carton Tata Tea 1kg, 1 carton Maggi Noodles. Pakka?"* → haan pakka. Order 5 pending rehta hai, sirf baaki maal ke saath; ↩ Wapas lo se undo.
+
 "ABC ka maal gaya" bologe to app poochhega kaunsa order, kyunki demo mein ABC ka ek purana order bhi khula hai. Ye bhi theek hai: "dekhiye, yahan bhi guess nahi."
 
 Home par order wala mic (ya Home ka chip 🗣) → **"Aaj kitne order baaki hain?"** → app bol ke batata hai kitne aur kis party ke (fresh `demo.cmd` mein: "Aaj bhejne wala koi order baaki nahi. Aage ke 5 order baaki hain: ..."). Phir **"Jain brothers ka order gaya kya?"** → gaya / thoda gaya / abhi nahi, maal ke saath. "Seth ji ko screen dekhne ki zaroorat nahi, poochh lo." (12 Dec raat ka feature; Busy wale hisse se pehle 20 second.)
@@ -89,7 +91,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 ## Jury ke sawaal (chhote jawab)
 
 - **Shor mein?** Hold-to-talk, read-back har line ka; samajh na aaye to "Awaaz saaf nahi aayi, dobara bolein". Phone mic shor mein abhi poora test nahi hua — sach bolo.
-- **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 695 automated tests har change pe chalte hain.
+- **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 701 automated tests har change pe chalte hain.
 - **Call recording?** Upload ho sakti hai (WhatsApp voice note, call); customer ki consent zaroori, app yaad dilata hai.
 - **Busy ke alawa?** TallyPrime bhi: "⬇ Aaj ke Tally bills" se seedha sales voucher (rate Tally ke selling price se). List Excel template se bhi; "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye. Busy pehla kyunki pilot dukaan Busy pe hai.
 - **Data kahan?** Dukaan ke apne server/laptop pe SQLite; PIN ke peeche; backup/restore Pilot tab se.

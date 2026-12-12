@@ -111,3 +111,59 @@ def test_two_phones_cannot_send_the_same_rest_twice(monkeypatch):
     assert db.mark_dispatched(o["id"], "tempo", [10, 0]) is None
     got = db.get_order(o["id"])
     assert got["lines"][0]["sent"] == 10 and [d["mode"] for d in got["dispatches"]] == ["truck"]
+
+
+# ---- part dispatch by voice (Action Plan v2, 12 Dec): "Order 4 mein se 5 carton Lux auto se gaya"
+
+def _talk(text, prev=None):
+    prev = prev or {}
+    return client.post("/api/dispatch/parse", json={"text": text, "order_ids": [o["id"] for o in prev.get("orders") or []],
+                                                     "mode": prev.get("mode"), "qtys": prev.get("qtys")}).json()
+
+
+def test_voice_part_reads_back_what_goes_and_what_stays():
+    o = _order()
+    r = _talk(f"Order {o['id']} mein se 6 carton Lux auto se gaya")
+    assert r["ok"] and r["mode"] == "auto" and r["qtys"] == [6, 0]
+    assert r["say"] == (f"Order {o['id']} ABC Traders mein se 6 carton Lux Soap auto se gaya. "
+                        "Baaki rahega 4 carton Lux Soap, 4 carton Surf Excel 1kg. Pakka?")
+    done = _send(o, mode=r["mode"], qtys=r["qtys"]).json()
+    assert done["status"] == "confirmed" and [ln["left"] for ln in done["lines"]] == [4, 4]
+
+
+def test_voice_part_by_party_and_two_items():
+    _order()
+    r = _talk("ABC ka 2 peti Lux aur do carton surf rickshaw se gaya")
+    assert r["ok"] and r["qtys"] == [2, 2] and r["mode"] == "rickshaw"
+
+
+def test_voice_part_asks_the_mode_then_keeps_the_quantities():
+    o = _order()
+    r = _talk(f"order {o['id']} mein se 3 carton lux gaya")
+    assert not r["ok"] and r["qtys"] == [3, 0] and "Kaise bheja" in r["say"]
+    r2 = _talk("tempo se", r)
+    assert r2["ok"] and r2["qtys"] == [3, 0] and r2["mode"] == "tempo"
+    r3 = _talk("haan pakka", r2)
+    assert r3["action"] == "confirm" and r3["qtys"] == [3, 0]
+
+
+def test_voice_part_refuses_more_than_is_left_and_items_not_in_the_order():
+    o = _order()
+    r = _talk(f"order {o['id']} mein se 12 carton lux auto se")
+    assert not r["ok"] and "sirf 10 carton baaki" in r["say"]
+    r = _talk(f"order {o['id']} mein se 2 carton colgate auto se")
+    assert not r["ok"] and "'colgate' nahi hai" in r["say"]
+
+
+def test_voice_all_of_it_or_no_quantity_sends_the_whole_order():
+    o = _order()
+    r = _talk(f"order {o['id']} mein se 10 carton lux aur 4 carton surf truck se")
+    assert r["ok"] and r.get("qtys") is None
+    r = _talk(f"Order {o['id']} gaya, rickshaw se")
+    assert r["ok"] and r.get("qtys") is None and r["say"].startswith("ABC Traders order")
+
+
+def test_voice_part_needs_one_order():
+    a, b = _order(), _order("Jain brothers ko 5 carton lux kal")
+    r = _talk(f"order {a['id']} aur {b['id']} mein se 2 carton lux truck se")
+    assert not r["ok"] and "ek hi order" in r["say"]

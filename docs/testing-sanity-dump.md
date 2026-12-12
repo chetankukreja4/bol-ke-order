@@ -123,6 +123,17 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | Broken links | All local links in docs and deck exist; product and source links 200; only the old Render link is dead (marked old) |
 | `demo.cmd` rehearsal | `scripts/demo.py` on port 8000, fresh data, 4 checks `[ok]`; demo script parts 1-4 through the app, every answer as written; Busy file 2 bills (qty 8/5/4/2, 01-04-2026, Local-18%), Tally file 2 vouchers at demo rates; not imported this time (would leave bills to delete) |
 
+## Action Plan v2, rest (12 Dec 2026, night)
+
+| Action | Status |
+|---|---|
+| 1 WEAK threshold (gibberish → 3 guesses) | Done in PR #68 as `_sounds_like` (a word said must sound like the item) |
+| 2 Part dispatch by voice | Built; browser (375px, typed in Dispatch): "Order 5 mein se 1 carton Tata auto se gaya" and "... 2 carton Maggi tempo se gaya" read back what goes and what stays, pakka sends only that (order stays pending, left 5 / 1), Undo restores it; 6 tests |
+| 3 Poochho wording + chips | Done in PR #68 |
+| 4 Items 375px, pill, checkbox | Pill and checkbox in PR #68; every tab measured at 375px: page width 375, nothing past the edge (Items with 208 items) |
+| 5 Under the hood | Footer `<details>`, checked at 375px |
+| 6 Version, tests, deploy | `app.js?v=49`, `style.css?v=34`; 701 passed |
+
 ## Run log (every full `pytest` run)
 
 | Date | Branch | Commit | Result | Note |
@@ -141,6 +152,7 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `docs/deck-and-deploy-66` | on 67104ff, not committed | **693 passed** | plain-text deck PDF rebuilt by the new `scripts/deck_text_pdf.py` |
 | 12 Dec 2026 | `fix/final-audit-v3` | on 5f9cc80, not committed | **695 passed** | Master Audit v3: off-list suggestions, later orders in "aaj kitne baaki", chips, pill, checkbox (+2 tests) |
 | 12 Dec 2026 | `fix/final-audit-v3` | on 9cb6d5b, not committed | **695 passed** | after the demo rehearsal and demo-script fixes (docs only) |
+| 12 Dec 2026 | `feat/voice-partial-dispatch` | on 1fdbf4b, not committed | **701 passed** | Action Plan v2 rest: part dispatch by voice (+6 tests), Under the hood, 375px |
 
 ## Push log (every push, PR, merge, deploy)
 

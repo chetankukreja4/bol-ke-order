@@ -19,7 +19,7 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 
 | Criteria | Weight | Hamare paas | Dikhana kaise hai |
 |---|---|---|---|
-| **Build depth**: APIs ke aage ka logic, data, fallbacks | **50%** | Apna rule parser (koi LLM nahi), "andaaza nahi, sawaal" niyam, item ke unit ka check, Busy aur Tally bill files, partial dispatch aur Undo, offline queue, Sarvam → phone ka recogniser → typing fallback, 695 tests | 60 second ka "under the hood": galat suna to sawaal, "nahi, aath carton" correction, Busy file import. Mentor puchhe to tests aur fallback dikhao |
+| **Build depth**: APIs ke aage ka logic, data, fallbacks | **50%** | Apna rule parser (koi LLM nahi), "andaaza nahi, sawaal" niyam, item ke unit ka check, Busy aur Tally bill files, partial dispatch aur Undo, offline queue, Sarvam → phone ka recogniser → typing fallback, 701 tests | 60 second ka "under the hood": galat suna to sawaal, "nahi, aath carton" correction, Busy file import. Mentor puchhe to tests aur fallback dikhao |
 | **Live reliability**: mentors khud, bina script ke | 20% | 4 QA rounds ke saare bug theek, echo guard | Sabse bada khatra: catalog chhota hai. Mentor ko practice order ka tick lagakar do, aur bina PIN wala laptop demo do |
 | **Voice-first flow** | 15% | Order, sawaal, correction, pakka, dispatch, repeat: sab awaaz se | Mentor ko mic pakdao, typing nahi |
 | **User fit for voice** | 15% | Wholesaler phone par order leta hai, haath bhare hote hain, Hinglish bolta hai, staff ko typing nahi aati | Dukaan ki ek asli kahani, aur pilot ke numbers agar mile |
@@ -60,7 +60,7 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 1. 7:30 tak Gate 6.
 2. **Build sprint (5 ghante).** Bada catalog aur sawaal-jawab aaj raat hi ban gaye, isliye sprint halka hai:
    1. **Mentors ka feedback: 90 minute khaali rakho.** Unka chhota suggestion turant live dikhana sabse zyada number dilata hai.
-   2. Optional: awaaz se thoda maal bhejna ("Sharma ke 6 carton Lux gaye").
+   2. ~~Awaaz se thoda maal bhejna~~: 12 Dec raat ban gaya ("Order 5 mein se 2 carton Maggi tempo se gaya").
    3. Optional: pehli baar kholne par 3 step ki chhoti patti.
 3. **Eval se 1 ghanta pehle code freeze.** Sirf poore test suite se pass build hi VPS par jaaye.
 4. Har deploy ke baad page source mein naya `app.js?v=` check karna.
@@ -73,7 +73,7 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 ## 4. Jo time mila to kar sakte hain (optional)
 
 - **UX polish:** pehli baar kholne par 3 step ka chhota guide ("bolo → check karo → haan pakka"); save par saaf "✔" pal; har error ke saath agla kadam.
-- **Thoda maal awaaz se bhejna:** "Sharma ke 6 carton gaye". Abhi ye sirf tap se hota hai.
+- **Thoda maal awaaz se bhejna:** ban gaya (12 Dec raat): "Order 5 mein se 2 carton Maggi tempo se gaya", "ABC ka 2 peti Lux rickshaw se".
 - **Mentor mode:** laptop par `demo.cmd`, bina PIN, practice data. Ya phone par pehle se login.
 - **Ek-page Pilot report** (Pilot tab → 🖨): tabhi, jab asli shop-day ke numbers hon.
 

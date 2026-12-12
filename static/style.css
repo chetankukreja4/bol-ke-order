@@ -367,6 +367,9 @@ h2.saved { margin: 0 0 6px; font-size: clamp(30px, 4.5vw, 44px); color: var(--in
 
 .foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 20px;
   font-size: 12px; color: var(--muted); }
+.uth { flex: 1 1 320px; min-width: 0; }
+.uth summary { cursor: pointer; font-weight: 650; min-height: 44px; display: flex; align-items: center; }
+.uth ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.6; }
 
 @media (max-width: 860px) {
   .grid-2 { grid-template-columns: 1fr; }

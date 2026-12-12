@@ -46,7 +46,7 @@ from . import ask, db, stt
 from . import catalog
 from .catalog import CATALOG, GROUP_LABEL, GROUP_WORDS, PARTIES, UNITS
 from .dialog import answer, build_draft, draft_from_order, finish, link_line, remove_line, validate_for_save
-from .parser import is_cancel, is_confirm, parse_date, parse_dispatch, split_joined_number, without_price_talk
+from .parser import dispatch_parts, is_cancel, is_confirm, parse_date, parse_dispatch, split_joined_number, without_price_talk
 from .transcript import clean_transcript, looks_like_transcript
 from .samples import TEST_PHRASES
 from . import busy, importer, pilot, reports, tally, tts
@@ -225,6 +225,7 @@ class DispatchTextIn(BaseModel):
     text: str
     order_ids: list[int] = Field(default=[], max_length=20)  # the orders being discussed, from the previous turn
     mode: str | None = None
+    qtys: list[float | int | None] | None = None  # part of one order, from the previous turn
 
 
 class TextIn(BaseModel):
@@ -1255,8 +1256,9 @@ def dispatch_parse(body: DispatchTextIn):
     ctx = [o for o in (db.get_order(i) for i in body.order_ids) if o and o["status"] == "confirmed"]
     ctx_mode = body.mode if ctx else None
 
+    ctx_qtys = body.qtys if len(ctx) == 1 and body.qtys and len(body.qtys) == len(ctx[0]["lines"]) else None
     if ctx and ctx_mode and is_confirm(text):
-        return {"ok": True, "action": "confirm", "orders": ctx, "mode": ctx_mode, "say": ""}
+        return {"ok": True, "action": "confirm", "orders": ctx, "mode": ctx_mode, "qtys": ctx_qtys, "say": ""}
     res = parse_dispatch(text)
     if ctx and is_cancel(text) and not res["mode"]:
         return {"ok": False, "action": "cancel", "say": "Theek hai, cancel."}
@@ -1314,6 +1316,34 @@ def dispatch_parse(body: DispatchTextIn):
     same = ctx and [o["id"] for o in orders] == [o["id"] for o in ctx]
     mode = res["mode"] or (ctx_mode if same else None)
     who = _orders_say(orders)
+    parts = dispatch_parts(text, orders[0]["lines"]) if orders else []
+    qtys = ctx_qtys if same and not parts else None
+    if parts:  # "Order 4 mein se 5 carton Lux": part of one order goes now
+        if len(orders) > 1:
+            return {"ok": False, "say": "Thoda maal ek hi order ka bolein: order number, phir kitna."}
+        o = orders[0]
+        bad = [w for k, _, w in parts if k is None]
+        if bad:
+            return {"ok": False, "say": f"Order {o['id']} mein '{bad[0]}' nahi hai. Item ka naam dobara bolein."}
+        qtys = [0] * len(o["lines"])
+        for k, q, _ in parts:
+            qtys[k] = q
+        for ln, q in zip(o["lines"], qtys):
+            if q > ln["left"]:
+                return {"ok": False, "say": f"{ln['name']} sirf {db._num(ln['left'])} {ln['unit']} baaki hai. Kitna gaya?"}
+        if all(q >= ln["left"] for ln, q in zip(o["lines"], qtys)):
+            qtys = None  # all of what was left: the whole order goes
+    if qtys:
+        o = orders[0]
+        went = ", ".join(f"{db._num(q)} {ln['unit']} {ln['name']}" for ln, q in zip(o["lines"], qtys) if q)
+        rest = ", ".join(f"{db._num(ln['left'] - q)} {ln['unit']} {ln['name']}"
+                         for ln, q in zip(o["lines"], qtys) if ln["left"] - q > 0)
+        head = f"Order {o['id']} {o['party']} mein se {went}"
+        if not mode:
+            return {"ok": False, "orders": orders, "qtys": qtys, "say": f"{head}. Kaise bheja? Rickshaw, tempo ya truck?"}
+        return {"ok": True, "orders": orders, "mode": mode, "qtys": qtys,
+                "items": [f"Ab: {went}", f"Baaki rahega: {rest}"],
+                "say": f"{head} {mode} se gaya. Baaki rahega {rest}. Pakka?"}
     if not mode:
         return {"ok": False, "orders": orders, "say": f"{who}. Kaise bheja? Rickshaw, tempo ya truck?"}
     items = [f"#{o['id']} {o['party']}: " + ", ".join([f"{ln['left']} {ln['unit']} {ln['name']}" for ln in o["lines"] if ln["left"]][:3])

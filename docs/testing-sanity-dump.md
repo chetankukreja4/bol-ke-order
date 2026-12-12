@@ -191,3 +191,6 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | 12 Dec 2026 | `docs/after-69` | 1dee371 + this log | pushed, PR opened for the #69 deploy log (owner asked: PR and merge) | 701 |
 | 12 Dec 2026 | `main` | 4998920 (PR #70) | CI passed, merged (docs only, no VPS rebuild) | 701 |
 | 13 Dec 2026 | `fix/round4-qa-dec13` | (this branch) | full suite before the PR: Round 4 QA fixes + deck Slide 7 | 707 |
+| 13 Dec 2026 | `fix/round4-qa-dec13` | 7db6ec9 | pushed, PR #72; CI passed (4 checks) | 707 |
+| 13 Dec 2026 | `main` | 31c3d65 (PR #72) | merged and **deployed to the VPS** (owner allowed). Live: `/healthz` ok, `app.js?v=51`, `style.css?v=35`; in the container the stock question answers "outside", Sharma gives 2 party options, top items answers (live data not touched) | 707 |
+| 13 Dec 2026 | `docs/after-72` | (this branch) | full suite before the docs PR | 707 |

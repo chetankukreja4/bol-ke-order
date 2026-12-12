@@ -57,19 +57,23 @@ Dispatch tab → mic:
 
 "ABC ka maal gaya" bologe to app poochhega kaunsa order, kyunki demo mein ABC ka ek purana order bhi khula hai. Ye bhi theek hai: "dekhiye, yahan bhi guess nahi."
 
+Home par order wala mic → **"Aaj kitne order baaki hain?"** → app bol ke batata hai kitne aur kis party ke. Phir **"Jain brothers ka order gaya kya?"** → gaya / thoda gaya / abhi nahi, maal ke saath. "Seth ji ko screen dekhne ki zaroorat nahi, poochh lo." (12 Dec raat ka feature; Busy wale hisse se pehle 20 second.)
+
+Mentor apne items bole (Clinic Plus, Red Label, Haldiram Bhujia, doodh): catalog mein 208 kirana items hain. "Doodh" jaise shabd par app brand poochhega. Busy/Tally ke hisse mein wahi items bolo jo demo company mein hain (Busy/Tally mein kirana masters import karne ke baad sab chalenge; `docs/finale-plan.md` section 3).
+
 ## 4. Seedha Busy mein bill (90 sec): sabse bada point
 
 > "Ab wo kaam jo dukaan ka sabse zyada time khaata hai: Busy mein dobara type karna."
 
 Orders tab → **⬇ Aaj ke Busy bills** → box dikhata hai kitne bill banenge, bill ki date (demo: 01-04-2026, Busy demo copy sirf April leti hai), aur jo nahi gaye wo kyun. → **File download karo**.
 
-Busy (BKO Demo Traders) → Administration → Data Export Import → Data Export/Import (XML) → **Import Data** → `...` se Downloads ki `busy-sales-….DAT` → OK (Sale: n dikhega) → Import → **Yes** → *"Data has been imported Successfully"*.
+Busy (BKO Demo Traders) → Administration → Data Export Import → Data Export/Import (XML) → **Import Data** → `...` se Downloads ki `busy-sales-….DAT` → OK (Sale: n dikhega) → OK → **"Add New Voucher" par tick zaroor lagao** (bina tick ke bhi Busy "Successfully" bolti hai, par bill nahi judta; 12 Dec ko dekha) → Import → **Yes** → *"Data has been imported Successfully"*.
 
 > "Party, item, quantity, unit Busy ke apne naam se. Bill number Busy deta hai. Rate aur discount dukaan har bill pe khud lagati hai, isliye wo hum chhoote nahi: staff bill khol ke rate daal ke save karta hai."
 
 (Time ho to: Display → Sales register / Day Book mein naye bill dikhao.)
 
-**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Demo company ke test bill 1-2 pehle hata do.)
+**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy aur Tally ka hisaab alag hai: Busy file lene ke baad bhi Tally box mein wahi orders aate hain. "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye hai, usse bill nahi banta.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Demo company ke test bill 1-2 pehle hata do.)
 
 ## 5. Business (45 sec)
 

@@ -169,7 +169,7 @@ def test_api_tally_masters_then_day_file(monkeypatch):
     assert v.findtext("DATE") == "20260401" and v.findtext("PARTYLEDGERNAME") == "Sharma Sanitary Store"
     assert v.findtext("ALLINVENTORYENTRIES.LIST/BILLEDQTY").strip() == "10 Nos"
     assert v.findtext("ALLINVENTORYENTRIES.LIST/RATE") == "42.50/Nos"
-    assert db.get_order(o["id"])["busy_exported_at"]
+    assert db.get_order(o["id"])["tally_billed_at"] and not db.get_order(o["id"])["busy_exported_at"]  # apart (12 Dec)
 
 
 def test_csv_after_tally_turns_the_tally_check_off():

@@ -93,6 +93,9 @@ h2 { margin: 4px 0 10px; font-size: 24px; letter-spacing: -.5px; } h3 { margin: 
 :root[data-theme="dark"] .mic-mid.dark { background: var(--green-dark); }
 .live { min-height: 24px; color: var(--muted); font-size: 14px; text-align: center; margin: 10px 2px; }
 .live:empty::before { content: "● Ready when you are"; color: var(--muted); font-size: 12px; }
+.ask-answer { margin: 0 0 12px; padding: 11px 14px; border-radius: 10px; background: var(--info); border: 1px solid var(--line); color: var(--ink); font-size: 15px; line-height: 1.5; }
+.ask-answer small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ask-hint { margin: 0 0 12px; }
 #answerLive:empty::before { content: ""; }
 
 /* ---------------------------------------------------------------- buttons */
@@ -512,3 +515,16 @@ body.locked > header, body.locked > nav, body.locked > main { visibility: hidden
   #orders .row-card, #pending .row-card { flex-wrap: wrap; row-gap: 6px; }
   #orders .rc-main, #pending .rc-main { flex: 1 1 100%; }
 }
+
+/* ---------------------------------------------------------------- voice turn + mic level (12 Dec) */
+.voice-state { position: fixed; left: 50%; transform: translateX(-50%); top: 16px; z-index: 30; width: max-content; max-width: 92vw;
+  padding: 8px 16px; border-radius: 30px; font-size: 14px; font-weight: 650; box-shadow: 0 4px 14px rgba(0,0,0,.15); pointer-events: none; }
+.voice-state.speak { background: var(--ink); color: var(--card); }
+.voice-state.listen { background: #a23b28; color: #fff; }
+:root[data-theme="dark"] .voice-state.speak { background: #a7ddbd; color: #142a22; }
+:root[data-theme="dark"] .voice-state.listen { background: #8a3526; }
+.mic-big, .mic-mid { position: relative; overflow: hidden; }
+.listening::after { content: ""; position: absolute; left: 0; bottom: 0; height: 7px; width: calc(var(--mic-lvl, 0) * 100%);
+  background: var(--lime); transition: width .1s linear; }
+@media (max-width: 720px) { .voice-state { top: 74px; font-size: 13px; } } /* the top bar is full on a phone */
+@media print { .voice-state { display: none !important; } }

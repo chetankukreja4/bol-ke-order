@@ -115,6 +115,8 @@ def _score(phrase_tokens, alias):
         if len(g) < 3 and g != alias:
             continue
         s = fuzz.ratio(_INCH_RE.sub(r"\1", g), _INCH_RE.sub(r"\1", alias))  # "4x3" = "4x3inch"
+        if s < 100 and " " in g and sorted(g.split()) == sorted(alias.split()):
+            s = 100  # the same words in another order: "gold (wala) lux" is "Lux Gold", not "lux" = Lux Soap
         if s == 100:  # an exact longer phrase beats a shorter one ("sarson tel" > "tel")
             s += 10 * (len(g.split()) - 1)
         if s > best:

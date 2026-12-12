@@ -16,7 +16,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=30">
+<link rel="stylesheet" href="/static/style.css?v=32">
 </head>
 <body class="locked">
 <header class="top no-print">
@@ -52,6 +52,8 @@
         <span class="mic-hint">Dabaye rakho aur bolo · ya ek baar dabao = lock 🔒</span>
       </button>
       <div id="liveText" class="live" aria-live="polite"></div>
+      <div id="askAnswer" class="ask-answer hidden" role="status" aria-live="polite"></div>
+      <p class="fine center ask-hint">Sawaal bhi poochh sakte ho: "aaj kya jaana hai?", "kitne order baaki hain?", "Sharma ka order gaya kya?"</p>
       <label class="btn btn-outline full upload-btn">
         <input id="fileInput" type="file" accept=".m4a,.ogg,.oga,.opus,.mp3,.wav,.webm,.aac,audio/*" hidden>
         ↑ &nbsp;Call recording ya voice note daalo
@@ -141,7 +143,7 @@
 <!-- order flow: saved / parchi -->
 <section id="screen-done" class="screen" data-tab="order">
   <div class="page-h no-print">
-    <div><h2 id="dnTitle" class="saved">✔ Order save ho gaya</h2><p class="page-lead">Parchi print karo ya billing ki CSV lo.</p></div>
+    <div><h2 id="dnTitle" class="saved">✔ Order save ho gaya</h2><p class="page-lead">Parchi print karo, ya Excel sheet lo.</p></div>
     <span class="step">Step 3 of 3</span>
   </div>
   <div class="grid-2">
@@ -156,7 +158,7 @@
           <button id="dnWa" class="btn btn-outline">💬 WhatsApp</button>
           <button id="dnPrint" class="btn btn-outline">🖨 Print</button>
         </div>
-        <a id="dnCsv" class="btn btn-outline full" href="#">⬇ Billing ki CSV</a>
+        <a id="dnCsv" class="btn btn-outline full" href="#">⬇ Excel sheet</a>
         <div class="split">
           <button id="dnRepeat" class="btn btn-outline">🔁 Ye order dobara</button>
           <button id="dnOk" class="btn btn-outline" title="Maal nikalte waqt milaya: order sahi tha">✔ Sahi tha</button>
@@ -184,7 +186,7 @@
     <div class="head-actions">
       <button id="busyBills" class="btn" type="button">⬇ Aaj ke Busy bills</button>
       <button id="tallyBills" class="btn" type="button">⬇ Aaj ke Tally bills</button>
-      <a class="btn btn-outline" href="/api/orders.csv?day=today&amp;mark=1">⬇ Aaj ki Busy CSV</a>
+      <a class="btn btn-outline" href="/api/orders.csv?day=today&amp;mark=1" title="Sirf dekhne / Excel ke liye. Busy ya Tally mein bill ke liye upar wale bills button.">⬇ Aaj ki sheet (Excel)</a>
       <a class="btn btn-outline" href="/api/orders.csv">⬇ Review sheet</a>
     </div>
   </div>
@@ -304,7 +306,7 @@
   </div>
   <section class="card">
     <div class="card-h"><h3>Busy mein entry <span class="count" id="rpBusyCount"></span></h3></div>
-    <p class="sub">Pichle 30 din ke orders: kaunse "Aaj ki Busy CSV" mein gaye, kaunse Busy mein daal diye ("✔ Busy mein ho gaya" dabayein), aur kaunse baad mein app mein badle ya cancel hue.</p>
+    <p class="sub">Pichle 30 din ke orders: kaunse Busy/Tally bills file ya "Aaj ki sheet" mein gaye, kaunse Busy mein daal diye ("✔ Busy mein ho gaya" dabayein), aur kaunse baad mein app mein badle ya cancel hue.</p>
     <div id="rpBusy"></div>
   </section>
   <section class="card">
@@ -410,6 +412,7 @@
   </form>
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=43"></script>
+<div id="voiceState" class="voice-state hidden" role="status" aria-live="polite"></div>
+<script src="/static/app.js?v=47"></script>
 </body>
 </html>

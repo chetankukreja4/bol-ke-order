@@ -58,11 +58,22 @@ def test_second_download_leaves_out_orders_already_in_a_file(kind, tag):
     assert client.get(f"/api/{kind}/sales.xml?day=today&again=1").content.count(tag) == 2  # on purpose: all
 
 
-def test_busy_and_tally_share_the_sent_tick():
-    """A shop uses one of them; a file from either counts as sent."""
-    _order("Gupta ji ko das peti Lux kal")
+def test_busy_and_tally_files_are_counted_apart():
+    """Each button gives its own software's file (12 Dec, owner): a Busy file never empties
+    the Tally one or the other way round; each still never repeats its own bills."""
+    o = _order("Gupta ji ko das peti Lux kal")
+    client.get("/api/busy/sales.xml?day=today&mark=1")
+    assert o["id"] not in client.get("/api/busy/sales?day=today").json()["orders"]  # no Busy bill twice
+    tally = client.get("/api/tally/sales?day=today").json()
+    assert o["id"] in tally["orders"] and not [x for x in tally["already"] if x["id"] == o["id"]]
     client.get("/api/tally/sales.xml?day=today&mark=1")
-    assert client.get("/api/busy/sales?day=today").json()["orders"] == []
+    tally = client.get("/api/tally/sales?day=today").json()
+    assert o["id"] not in tally["orders"] and [x for x in tally["already"] if x["id"] == o["id"]][0]["at"]
+    p = _order("Jain brothers ko 4 carton Colgate kal")
+    client.get("/api/tally/sales.xml?day=today&mark=1")  # Tally first this time
+    assert p["id"] in client.get("/api/busy/sales?day=today").json()["orders"]
+    r = client.post(f"/api/orders/{p['id']}/cancel", json={})  # a Tally file alone still warns
+    assert r.status_code == 200 and "cancel karein" in r.json()["billing_note"]
 
 
 def test_cancel_or_edit_after_the_file_warns():

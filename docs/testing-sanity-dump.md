@@ -77,6 +77,37 @@ The report again has the **live shop PIN in plain text**: do not share it; chang
 
 Flow doc differences (PIN dots, self pickup, "Thoda bheja", typed dispatch not in the doc): for the owner to update the doc.
 
+## Pre-finale checks (12 Dec 2026, night): partial dispatch, Busy / Tally
+
+Branch `fix/finale-checks-dec12`. Plan and results also in `docs/finale-plan.md`, section 6.
+
+| Check | Result | How |
+|---|---|---|
+| Partial dispatch: part, wrong amounts refused, second part, Undo of the last part only, rest by typed dispatch, "Baaki maal nahi jaayega", parchi, WhatsApp text, loading report | pass | B (scratch DB, test PIN) |
+| Dispatch "Pakka?" box emptied when the app's own mic gave nothing (mic off or silence): the Haan / Cancel buttons were gone | **fixed** (empty interim keeps the box), `app.js?v=44` | B |
+| Busy XML, Tally XML, previews, loading report: same orders on the 11 Dec checked code (72f2aae) and now | **byte-for-byte the same**; Busy CSV differs only by the BOM (QA pass 3) | script on both versions |
+| Partial maal billed as sent; practice and cancelled left out | pass | same script |
+| Imports (Busy demo .DAT, shop accounts .DAT, Tally masters, Tally Master.xml, pipe CSV, Excel template): previews and commits | same results as 11 Dec code; Busy bill after a Busy import and Tally bill after a Tally import both work | same script |
+| "gold wala lux" (an Excel-added "Lux Gold") made Lux Soap without asking (old bug, not from 12 Dec changes) | **fixed**: the same words in another order count as that name | T |
+| Real import into Busy 21 / TallyPrime software | not repeated: the files are byte-for-byte those imported on 10-11 Dec; the demo companies stay clean | none |
+
+## Owner's PDF ideas, built (12 Dec 2026, night): kirana list, questions by voice, voice turn, draft restore
+
+Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "Finale Evaluation & Strategy" PDF (live test of deltaxtool.online) and `docs/finale-plan.md` section 7.
+
+| Check | Result | How |
+|---|---|---|
+| Auto mic behind an open "Kisi item se jodo" / "Naya item" box (live test: "Haan" linked Tata Tea) | **fixed**: the box stops voice and mic; `listenAfterSpeech` never opens a mic behind an open dialog (0 calls with a box open, 1 without) | B |
+| Unknown word answered with three far items ("Haldiram Bhujia matlab Aashirvaad Atta, Tata Tea, Toor Dal?") | **fixed**: "unknown" says "list mein nahi mila", no names; "unsure" still offers close names | T, B |
+| Big kirana list, 208 items (app/kirana_items.py) | every spoken name finds its own item; generic words of 2+ brands ask ("Kaun sa doodh brand?"); 20+ off-script kirana orders right | T, B |
+| An old database of the 20 samples (the scratch DB, like live) | got the list once, sample items joined their groups; a shop's own list is not touched | T, B |
+| "Hide and Seek", "Head and Shoulders", "Glow and Lovely" split at "and" into two lines | **fixed**: "and" inside a known name is kept | T |
+| Demo chips and `demo.cmd` orders on the big list | all need no question (brand words added: Aashirvaad atta, basmati chawal, Amul ghee, Tata chai) | T |
+| Busy / Tally bills of new items after `demo.cmd` setup | billed (Red Label, Lay's, Hide & Seek); master files made in Downloads; imported into the Tally demo company (208 stock items, checked over Tally's port 9000); and into the Busy demo company COMP0002 (existing masters not modified; item list 208). A bill of new items (Red Label, Lay's, Hide & Seek for Gupta Kirana) imported into Busy and shown in Busy's sales list with the right quantities; only with "Add New Voucher" ticked (without it Busy says "Successfully" and adds nothing); the test bill was then deleted. The same order imported into Tally (Import → Transactions): Day Book shows Gupta Kirana, 3 items, the demo rates, ₹9,100; then deleted (0 vouchers left, checked over port 9000). Then the whole flow through the app UI (demo.py app, typed order since the pane has no mic → Haan pakka → Orders "Aaj ke Busy bills" / "Aaj ki Tally bills" files): Busy bill 1/2026-27 Sharma Traders with Amul Butter 5, Clinic Plus 2, Head & Shoulders 3 Ctn; Tally Sales 6, ₹24,575. Found: after the Busy download the Tally box showed 0 (one bill file per order). **Changed (owner):** Busy and Tally files are counted apart (`tally_billed`, `tally_billed_at`); checked in the browser: after the Busy file the Tally box shows the order; "Aaj ki Busy CSV" renamed "Aaj ki sheet (Excel)" (375px fine). Both test bills then deleted (Busy: no voucher in series Main; Tally: 0 vouchers over port 9000) | T |
+| Bol-ke-Poochho: pending, a party's order (gone / part / waiting), loading today / kal, orders today, two Sharmas, Devanagari; an order with a quantity never taken for a question | pass; answer shown on the order page and spoken | T, B |
+| "App bol rahi hai" / "Ab boliye" strip; mic level bar | pass; the strip first stayed stuck after a box stopped the voice: **fixed** (cleared in `stopSpeaking`); moved into the top bar (it covered the tabs) | B (desktop, 375px) |
+| Draft on "Order check karo" after a reload (QA report 4, bug 10) | restored with a toast; not after save | B |
+
 ## Run log (every full `pytest` run)
 
 | Date | Branch | Commit | Result | Note |
@@ -88,6 +119,9 @@ Flow doc differences (PIN dots, self pickup, "Thoda bheja", typed dispatch not i
 | 12 Dec 2026 | `fix/qa-pass4-dec12` | on 3a75b7b, not committed | 289 passed, 1 failed (stopped at first) | dispatch lines showed the new line index; hidden |
 | 12 Dec 2026 | `fix/qa-pass4-dec12` | on 3a75b7b, not committed | 661 passed, 1 failed | "3 december" test assumed next year; now uses a month ahead |
 | 12 Dec 2026 | `fix/qa-pass4-dec12` | on 3a75b7b, not committed | **678 passed** | all green |
+| 12 Dec 2026 | `fix/finale-checks-dec12` | on c334c30, not committed | **679 passed** | dispatch box fix, word-order match fix, new test |
+| 12 Dec 2026 | `fix/finale-checks-dec12` | not committed | **693 passed** | PDF ideas: kirana list, Poochho, mic/voice fixes, draft restore |
+| 12 Dec 2026 | `fix/finale-checks-dec12` | not committed | **693 passed** | Busy and Tally bill files counted apart; CSV buttons renamed |
 
 ## Push log (every push, PR, merge, deploy)
 

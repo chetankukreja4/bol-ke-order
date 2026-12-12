@@ -47,7 +47,7 @@ def test_busy_xlsx_with_title_block():
     items, skipped = to_items(read_table("items.xlsx", data))
     assert [i["name"] for i in items] == ["Lux Soap 100g", "Parle G 800g"]
     assert items[0]["unit"] == "carton" and items[0]["group"] == "soap"  # "box" is a carton word
-    assert items[1]["unit"] == "piece" and items[1]["group"] is None
+    assert items[1]["unit"] == "piece" and items[1]["group"] == "biscuit"  # an app group since the kirana list (12 Dec)
     assert "lux100" in items[0]["aliases"] and "lux soap 100g" in items[0]["aliases"]
     assert items[0]["code"] == "I001" and skipped == []
 

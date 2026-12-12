@@ -29,27 +29,27 @@ SAMPLE_ITEMS = [
      "aliases": ["tide", "taid", "tide powder"]},
     {"code": "DT03", "name": "Wheel 1kg", "unit": "carton", "group": "detergent",
      "aliases": ["wheel", "wil", "vheel", "wheel powder"]},
-    {"code": "AT01", "name": "Aashirvaad Atta 10kg", "unit": "bag", "group": None,
-     "aliases": ["atta", "aata", "ashirvad", "aashirvaad", "gehu ka atta", "flour"]},
-    {"code": "RC01", "name": "Basmati Rice 25kg", "unit": "bag", "group": None,
+    {"code": "AT01", "name": "Aashirvaad Atta 10kg", "unit": "bag", "group": "atta",
+     "aliases": ["atta", "aata", "ashirvad", "aashirvaad", "aashirvaad atta", "gehu ka atta", "flour"]},
+    {"code": "RC01", "name": "Basmati Rice 25kg", "unit": "bag", "group": "rice",
      "aliases": ["chawal", "chaval", "rice", "basmati", "basmati chawal"]},
     {"code": "SG01", "name": "Sugar 50kg", "unit": "bag", "group": None,
      "aliases": ["cheeni", "chini", "shakkar", "sugar", "shakar"]},
     {"code": "SL01", "name": "Tata Salt 1kg", "unit": "carton", "group": None,
      "aliases": ["namak", "nmak", "salt", "tata namak", "tata salt"]},
-    {"code": "TE01", "name": "Tata Tea 1kg", "unit": "carton", "group": None,
-     "aliases": ["chai", "chai patti", "chaipatti", "patti", "tea", "tata tea"]},
+    {"code": "TE01", "name": "Tata Tea 1kg", "unit": "carton", "group": "tea",
+     "aliases": ["chai", "chai patti", "chaipatti", "patti", "tea", "tata tea", "tata chai"]},
     {"code": "DL01", "name": "Toor Dal 30kg", "unit": "bag", "group": "dal",
      "aliases": ["toor", "tur", "arhar", "toor dal", "arhar dal", "tuar"]},
     {"code": "DL02", "name": "Moong Dal 30kg", "unit": "bag", "group": "dal",
      "aliases": ["moong", "mung", "moong dal", "mung dal"]},
-    {"code": "BS01", "name": "Parle-G Biscuit", "unit": "carton", "group": None,
+    {"code": "BS01", "name": "Parle-G Biscuit", "unit": "carton", "group": "biscuit",
      "aliases": ["parle", "parle g", "parleji", "biscuit", "biskut", "biskit"]},
-    {"code": "MG01", "name": "Maggi Noodles", "unit": "carton", "group": None,
+    {"code": "MG01", "name": "Maggi Noodles", "unit": "carton", "group": "noodles",
      "aliases": ["maggi", "magi", "noodles", "maggie"]},
-    {"code": "TP01", "name": "Colgate Toothpaste", "unit": "carton", "group": None,
+    {"code": "TP01", "name": "Colgate Toothpaste", "unit": "carton", "group": "toothpaste",
      "aliases": ["colgate", "kolgate", "manjan", "toothpaste", "paste"]},
-    {"code": "GH01", "name": "Amul Ghee 1L", "unit": "carton", "group": None,
+    {"code": "GH01", "name": "Amul Ghee 1L", "unit": "carton", "group": "ghee",
      "aliases": ["ghee", "ghi", "desi ghee", "amul ghee"]},
     {"code": "MC01", "name": "Matchbox (Ship)", "unit": "packet", "group": None,
      "aliases": ["machis", "maachis", "matchbox", "tili", "match"]},
@@ -62,8 +62,48 @@ GROUP_WORDS = {
     "dal": ["dal", "daal", "dhal"],
     # "tel" is two items (refined and mustard): asked, never Fortune on its own (QA report, 12 Dec)
     "oil": ["tel", "oil", "tail"],
+    # with the big kirana list (12 Dec) these words have several brands too
+    "tea": ["chai", "chai patti", "chaipatti", "patti", "tea", "chaay"],
+    "atta": ["atta", "aata", "gehu ka atta", "flour"],
+    "rice": ["chawal", "chaval", "rice"],
+    "ghee": ["ghee", "ghi", "desi ghee"],
+    "biscuit": ["biscuit", "biskut", "biskit", "biscut"],
+    "noodles": ["noodles", "noodle"],
+    "toothpaste": ["toothpaste", "tooth paste", "paste", "manjan"],
+    "shampoo": ["shampoo", "shampu", "sampoo"],
+    "milk": ["doodh", "dudh", "milk"],
+    "curd": ["dahi", "curd"],
+    "colddrink": ["cold drink", "colddrink", "thanda", "soft drink"],
+    "chips": ["chips", "wafers"],
+    "coffee": ["coffee", "kofi", "kaafi"],
+    "namkeen": ["namkeen", "bhujia"],
+    "chocolate": ["chocolate", "choclate"],
 }
-GROUP_LABEL = {"soap": "soap", "detergent": "powder", "dal": "dal", "oil": "tel"}
+GROUP_LABEL = {"soap": "soap", "detergent": "powder", "dal": "dal", "oil": "tel", "tea": "chai", "atta": "atta",
+               "rice": "chawal", "ghee": "ghee", "biscuit": "biscuit", "noodles": "noodles", "toothpaste": "paste",
+               "shampoo": "shampoo", "milk": "doodh", "curd": "dahi", "colddrink": "cold drink", "chips": "chips",
+               "coffee": "coffee", "namkeen": "namkeen", "chocolate": "chocolate"}
+
+
+def seed_items():
+    """What a fresh database starts with: the 20 samples and the big kirana list (app/kirana_items.py);
+    BKO_KIRANA_ITEMS=0 keeps the 20 only. A generic word ("chai", "ghee") that names a group of two or
+    more items is dropped from their spoken names, so it asks "Kaun sa chai brand?" instead of
+    picking the sample one (as "tel" since the 12 Dec QA report)."""
+    import os
+    items = [dict(i, aliases=list(i["aliases"])) for i in SAMPLE_ITEMS]
+    if os.environ.get("BKO_KIRANA_ITEMS", "1") == "0":
+        return items
+    from .kirana_items import KIRANA_MORE
+    items += [{"code": c, "name": n, "unit": u, "group": g, "aliases": list(a)} for c, n, u, g, a in KIRANA_MORE]
+    size = {}
+    for i in items:
+        size[i["group"]] = size.get(i["group"], 0) + 1
+    generic = {g: {norm(w) for w in ws} for g, ws in GROUP_WORDS.items()}
+    for i in items:
+        if i["group"] and size[i["group"]] > 1:
+            i["aliases"] = [a for a in i["aliases"] if norm(a) not in generic[i["group"]]]
+    return items
 
 SAMPLE_PARTIES = [
     {"code": "P01", "name": "ABC Traders", "aliases": ["abc", "a b c", "abc traders", "abc wale", "ebc", "ebisi", "e bi si"]},

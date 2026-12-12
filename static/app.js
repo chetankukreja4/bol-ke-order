@@ -149,6 +149,7 @@ let currentAudio = null;
 let speakGen = 0;
 function stopSpeaking() {
   speakGen++;
+  voiceState(null); // the "App bol rahi hai" strip goes with the voice
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (currentAudio) { const a = currentAudio; currentAudio = null; a.pause(); a.dispatchEvent(new Event('ended')); }
 }
@@ -164,7 +165,8 @@ function soundsLikeEcho(text) {
 // The app opens the mic itself only after its voice has ended plus a short gap (bug 2).
 function listenAfterSpeech(mic, screenId) {
   setTimeout(() => {
-    if (!document.hidden && micAvailable() && $(screenId).classList.contains('active') && !mic.busy()) mic.listen();
+    // never behind an open box ("Kisi item se jodo", "Naya item"): a "Haan" heard there linked the wrong item (live test, 12 Dec)
+    if (!document.hidden && micAvailable() && $(screenId).classList.contains('active') && !mic.busy() && !document.querySelector('dialog[open]')) mic.listen();
   }, ECHO_GAP_MS);
 }
 const ECHO_GAP_MS = 800;
@@ -173,7 +175,22 @@ async function speak(text) {
   if (!text) return;
   stopSpeaking();
   lastSaid.words = new Set(wordsOf(text)); lastSaid.until = Date.now() + 60000;
-  try { return await speakNow(text); } finally { lastSaid.until = Date.now(); }
+  const gen = speakGen;
+  voiceState('speak');
+  try { return await speakNow(text); } finally {
+    lastSaid.until = Date.now();
+    if (gen === speakGen) voiceState(null);
+  }
+}
+// Who has the turn, on a strip at the top: the app talking (wait), or the mic open (speak now). The
+// mic the app opens by itself after a question is otherwise easy to miss (UX, 12 Dec).
+let listening = 0;
+function voiceState(kind) {
+  const el = $('voiceState');
+  if (!el) return;
+  const k = kind || (listening ? 'listen' : null);
+  el.textContent = k === 'speak' ? '🔊 App bol rahi hai… (mic dabane se ruk jayegi)' : k === 'listen' ? '🎤 Ab boliye, main sun raha hoon' : '';
+  el.className = `voice-state ${k || 'hidden'}`;
 }
 async function speakNow(text) {
   const gen = speakGen;
@@ -304,6 +321,7 @@ function startCapture({ onInterim, onAutoStop, onFail }) {
         let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
         const rms = Math.sqrt(sum / buf.length), now = Date.now();
         const thr = Math.max(0.015, floor * 2.8);
+        document.documentElement.style.setProperty('--mic-lvl', Math.min(1, rms / (thr * 3)).toFixed(2)); // the bar on the mic
         if (rms > thr) {
           loudRun++;
           if (loudRun >= 2) { // ~200 ms of sound = speech, not a click
@@ -375,6 +393,7 @@ function startCapture({ onInterim, onAutoStop, onFail }) {
   ctl.stop = async () => {
     ctl.stopping = true;
     clearTimeout(silenceTimer); clearTimeout(quietTimer); clearInterval(levelTimer);
+    document.documentElement.style.setProperty('--mic-lvl', '0');
     if (rec) { try { rec.stop(); } catch (_) {} }
     if (ctl.recorderReady) await ctl.recorderReady;
     if (recorder && recorder.state !== 'inactive') {
@@ -429,6 +448,7 @@ function bindMic(btn, { onInterim, onResult }) {
     ctl = startCapture({ onInterim, onAutoStop: finish, onFail: () => cancel() });
     setMode(m);
     btn.classList.add('listening');
+    listening++; voiceState('listen');
   };
   function setMode(m) {
     mode = m; ctl.autoStop = m === 'auto';
@@ -444,6 +464,7 @@ function bindMic(btn, { onInterim, onResult }) {
     if (!ctl) return;
     const auto = mode === 'auto'; // opened by the app itself, not by a tap
     const c = ctl; ctl = null; mode = null; pid = null;
+    listening = Math.max(0, listening - 1); voiceState(null);
     clearTimeout(capTimer);
     btn.classList.remove('listening', 'locked');
     setHint(hintText);
@@ -462,6 +483,7 @@ function bindMic(btn, { onInterim, onResult }) {
   async function cancel() {
     if (!ctl) return;
     const c = ctl; ctl = null; mode = null; pid = null;
+    listening = Math.max(0, listening - 1); voiceState(null);
     clearTimeout(capTimer);
     btn.classList.remove('listening', 'locked');
     setHint(hintText);
@@ -618,6 +640,8 @@ async function parseTranscript() {
       carry: state.carry || null, // after "Back": same order, same clock
     });
     state.carry = null;
+    if (d.answer) return showAnswer(d.answer.text); // "aaj kitne order baaki hain?": a spoken answer, no order
+    $('askAnswer').classList.add('hidden'); // an order now: the last answer goes
     state.draft = d;
     if (d.notice === 'unclear') {
       if (state.textKind === 'transcript') return toast('Is transcript mein koi item nahi mila. Text check karein.', 4000);
@@ -627,6 +651,15 @@ async function parseTranscript() {
   } catch (e) {
     toast(e.network ? 'Network nahi hai, dobara try karein' : e.message);
   }
+}
+
+// Bol-ke-Poochho: the answer to a question about the orders, shown on the order page and spoken
+function showAnswer(text) {
+  show('order');
+  const b = $('askAnswer');
+  b.innerHTML = `<b>🗣 Jawab</b><div>${esc(text)}</div><small>Aur poochho, ya order bolo.</small>`;
+  b.classList.remove('hidden');
+  speak(text);
 }
 
 // ---------------------------------------------------------------- confirm
@@ -644,8 +677,22 @@ function lineHtml(ln, asked) {
 }
 
 let answerMic;
+const DRAFT_KEY = 'bko-draft';
+function keepDraft() { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ draft: state.draft, at: Date.now() })); } catch (_) {} }
+function dropDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch (_) {} }
+// A reload (or the phone dropping the page) on "Order check karo": the same order opens again, not lost.
+function restoreDraft() {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) {}
+  if (!kept?.draft?.lines?.length || Date.now() - kept.at > 3 * 3600 * 1000) return dropDraft();
+  if (location.hash && location.hash !== '#order') return;
+  state.draft = kept.draft;
+  renderConfirm(false);
+  toast('Reload se pehle wala order wapas khola. Check karke "haan pakka" bolein.', 5000);
+}
 function renderConfirm(speakIt) {
   const d = state.draft;
+  keepDraft();
   show('confirm');
   const tag = document.querySelector('#screen-confirm .pill.pending');
   if (tag) tag.textContent = d.edit_of != null ? `Order #${d.edit_of} badal rahe hain` : 'Save nahi hua';
@@ -715,6 +762,7 @@ async function saveOrder() {
   $('cfConfirm').disabled = true;
   try {
     state.order = await post('/api/orders', { draft: state.draft });
+    dropDraft();
     if (state.draft?.draft_id) writeQueue(readQueue().filter((x) => x.draft.draft_id !== state.draft.draft_id));
     state.startedAt = null; // the next order starts its own clock
     renderDone();
@@ -730,6 +778,7 @@ async function saveOrder() {
         return;
       }
       toast('Network nahi hai. Order phone mein rakha hai, network aate hi save ho jayega.', 5000);
+      dropDraft();
       state.draft = null; state.blob = null; state.startedAt = null;
       show('order');
       return;
@@ -1423,6 +1472,7 @@ function openItem(item) {
   $('fAliases').value = item ? item.aliases.join(', ') : '';
   $('fErr').classList.add('hidden');
   $('itemDelete').classList.toggle('hidden', !item);
+  quietAll(); // the app stops talking and listening while the box is open
   $('itemDlg').showModal();
   (item ? $('fName') : $('fCode')).focus(); // a new item starts with its code
 }
@@ -1447,6 +1497,7 @@ async function openTeach(lineId) {
   $('teachSearch').value = '';
   if (!state.items) { try { state.items = await api('/api/items'); } catch (_) { state.items = []; } }
   renderTeachList();
+  quietAll();
   $('teachDlg').showModal();
   $('teachSearch').focus();
 }
@@ -1566,7 +1617,8 @@ async function init() {
     $('dsTyped').value = '';
     handleDispatch({ text: t });
   };
-  dispatchMic = bindMic($('micDispatch'), { onInterim: (t) => { $('dispatchBox').classList.remove('hidden'); $('dispatchBox').textContent = t; }, onResult: (r) => {
+  // an empty interim (mic off, nothing said) keeps the box: it holds the "Haan, pakka" / Cancel buttons
+  dispatchMic = bindMic($('micDispatch'), { onInterim: (t) => { if (!t) return; $('dispatchBox').classList.remove('hidden'); $('dispatchBox').textContent = t; }, onResult: (r) => {
     if (r.auto && soundsLikeEcho(r.text)) { // "Pakka?" heard back must not send a truck (bug 2)
       toast(`Suna: "${r.text}". Shayad app ki apni awaaz thi. Mic dabakar bolein ya button dabayein.`);
       state.dispatch = null; // start that dispatch again, by a tap on the mic
@@ -1669,9 +1721,11 @@ async function init() {
     if ($('screen-confirm').classList.contains('active') && state.draft?.lines?.length
         && !confirm('Ye order abhi save nahi hua. Chhod kar naya shuru karein?')) return;
     clearTimeout(state.autoTimer);
+    dropDraft(); // left on purpose: a reload does not bring it back
     show('order');
   });
   route();
+  restoreDraft();
 }
 // A second tap while the first is still on its way does nothing (QA report 3, BUG-22: a double
 // tap on "Samjho" sent the order twice to the server).

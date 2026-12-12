@@ -53,7 +53,7 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 2. **Asli phone par echo test:** speaker par order, app apni awaaz se "Haan pakka" save na kare. Lock 🔒 button aur dispatch Undo bhi ek baar.
 3. **`demo.cmd` se poori rehearsal**, `docs/demo-script.md` shuru se ant tak, Busy aur Tally import ke saath.
 4. **Backup screen recording** (laptop aur pendrive dono par).
-5. **Deck update:** live link https://deltaxtool.online, Busy/Tally slide, upar ke charon Round 2 points, tests 693. "2.5 Cr MSME" jaisa koi number tabhi, jab uska source ho.
+5. **Deck update (ho gaya, 12 Dec raat):** live link https://deltaxtool.online, Busy/Tally slide (screenshots ke saath), upar ke charon Round 2 points, Moonshot slide, tests 693. `docs/deck/Bol-ke-Order_Idea_Deck.pdf`, 13 slides. "2.5 Cr MSME" jaisa koi number tabhi, jab uska source ho.
 6. Charger, ID, ticket, phone hotspot, headphones.
 
 ### Finale ke din

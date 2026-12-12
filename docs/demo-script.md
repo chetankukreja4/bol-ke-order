@@ -67,7 +67,7 @@ Mentor apne items bole (Clinic Plus, Red Label, Haldiram Bhujia, doodh): catalog
 
 Orders tab → **⬇ Aaj ke Busy bills** → box dikhata hai kitne bill banenge, bill ki date (demo: 01-04-2026, Busy demo copy sirf April leti hai), aur jo nahi gaye wo kyun. → **File download karo**.
 
-Busy (BKO Demo Traders) → Administration → Data Export Import → Data Export/Import (XML) → **Import Data** → `...` se Downloads ki `busy-sales-….DAT` → OK (Sale: n dikhega) → Import → **Yes** → *"Data has been imported Successfully"*.
+Busy (BKO Demo Traders) → Administration → Data Export Import → Data Export/Import (XML) → **Import Data** → `...` se Downloads ki `busy-sales-….DAT` → OK (Sale: n dikhega) → OK → **"Add New Voucher" par tick zaroor lagao** (bina tick ke bhi Busy "Successfully" bolti hai, par bill nahi judta; 12 Dec ko dekha) → Import → **Yes** → *"Data has been imported Successfully"*.
 
 > "Party, item, quantity, unit Busy ke apne naam se. Bill number Busy deta hai. Rate aur discount dukaan har bill pe khud lagati hai, isliye wo hum chhoote nahi: staff bill khol ke rate daal ke save karta hai."
 

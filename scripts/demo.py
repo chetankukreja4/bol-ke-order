@@ -46,7 +46,7 @@ DEMO_DB = os.path.join(ROOT, "data", "demo.db")
 SEED_ORDERS = [
     "Gupta ji ko das peti Lux aur pachees bori cheeni parso",
     "Jain brothers, 4 carton Colgate, 2 carton Parle G, kal",
-    "Punjab wale ko aath bori chawal aur dus carton sarson ka tel, parso",
+    "Punjab wale ko aath bori basmati chawal aur dus carton sarson ka tel, parso",
     "Bittu ko pandrah carton Dettol aur 7 carton Wheel, kal",
     "ABC ko 5 carton Tata chai aur 3 carton Maggi, kal",
 ]
@@ -91,7 +91,7 @@ def tally_setup():
     import tally_demo_masters as demo_tally
     from app import catalog, db
     items, parties, units = demo_tally.known()
-    rates = {i["name"].lower(): float(demo_tally.price(n)) for n, i in enumerate(catalog.SAMPLE_ITEMS)}
+    rates = {i["name"].lower(): float(demo_tally.price(n)) for n, i in enumerate(catalog.seed_items())}
     db.set_meta("tally_items", json.dumps(sorted(n.lower() for n in items)))
     db.set_meta("tally_parties", json.dumps(sorted(n.lower() for n in parties)))
     db.set_meta("tally_units", json.dumps(units))

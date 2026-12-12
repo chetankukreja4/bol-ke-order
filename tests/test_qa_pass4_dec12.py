@@ -141,3 +141,30 @@ def test_config_says_if_there_is_a_pin(monkeypatch):
 def test_page_has_the_new_buttons():
     html = client.get("/").text
     assert 'id="lockBtn"' in html and 'id="dnUndo"' in html
+
+
+# found while checking imports (13 Dec): an item from the Excel template said in another word order
+def test_same_words_in_another_order_is_that_item():
+    from app import catalog
+    keep = [dict(i, aliases=list(i["aliases"])) for i in catalog.CATALOG]
+    try:
+        db.replace_items(keep + [{"code": "LX9", "name": "Lux Gold", "unit": "carton",
+                                  "aliases": ["lux gold", "gold wala lux"], "group": None}])
+        catalog.replace_items(db.list_items())
+        for said in ["gold wala lux", "lux gold"]:
+            d = build_draft(f"Sharma Traders ko 4 carton {said} aaj")
+            assert _lines(d) == [("LX9", 4, "carton")], said
+        assert _lines(build_draft("Sharma Traders ko 4 carton lux aaj")) == [("SP01", 4, "carton")]
+    finally:
+        db.replace_items(keep)
+        catalog.replace_items(db.list_items())
+
+
+# live test (12 Dec): "Haldiram Bhujia" was asked as "matlab Aashirvaad Atta, Tata Tea, Toor Dal?"
+def test_unknown_word_names_no_far_items_but_close_ones_still_asked():
+    d = build_draft("Sharma Traders ko 5 peti Haldiram Bhujia aaj")
+    q = d["question"]
+    assert q["options"] == [] and "'haldiram bhujia' list mein nahi mila" in q["text"].lower()
+    assert "Atta" not in q["text"] and "Tea" not in q["text"]
+    d = build_draft("Sharma Traders ko 2 carton lifbo aaj")  # close to Lifebuoy: still offered
+    assert d["question"]["type"] == "item" and d["question"]["options"]

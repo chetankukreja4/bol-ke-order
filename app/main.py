@@ -42,7 +42,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 
-from . import db, stt
+from . import ask, db, stt
 from . import catalog
 from .catalog import CATALOG, GROUP_LABEL, GROUP_WORDS, PARTIES, UNITS
 from .dialog import answer, build_draft, draft_from_order, finish, link_line, remove_line, validate_for_save
@@ -506,6 +506,10 @@ def parse(body: TextIn):
         draft["draft_id"] = uuid.uuid4().hex
         _note_missed(draft, body.test)
         return draft
+    if body.source != "upload":
+        got = ask.answer(text)  # "aaj kitne order baaki hain?": answered, not made into an order
+        if got:
+            return {"answer": got}
     draft = build_draft(text, call=body.source == "upload")  # a call recording
     again = _asks_repeat(text, draft)
     if again:  # "ABC ka pichla order dobara, parso"

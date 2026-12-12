@@ -186,6 +186,12 @@ def next_question(d):
                 said = f"{_fmt_qty(ln['qty']) + ' ' if ln['qty'] is not None else ''}{ln['unit'] or ''}".strip()
                 text = f"{said} kya? Item ka naam bolein." if said else "Kaun sa item? Item ka naam bolein."
                 return {"type": "item", "line_id": ln["id"], "options": [], "text": text}
+            if ln["match"] == "unknown" and ln["item_text"]:
+                # nothing close: naming three far items ("Clinic Plus matlab Sugar, Lux Soap?") only
+                # misleads (live test, 12 Dec); the name again, or the two buttons on the line
+                return {"type": "item", "line_id": ln["id"], "options": [],
+                        "text": f"'{said}' list mein nahi mila. Naam dobara bolein, "
+                                "ya 'Naya item banao' / 'Kisi item se jodo' dabayein."}
             return {"type": "item", "line_id": ln["id"], "options": ln["options"][:3],
                     "text": f"Pakka nahi hoon. '{said}' matlab {names}?"}
     for ln in d["lines"]:

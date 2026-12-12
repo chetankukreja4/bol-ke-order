@@ -16,7 +16,7 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<link rel="stylesheet" href="/static/style.css?v=30">
+<link rel="stylesheet" href="/static/style.css?v=32">
 </head>
 <body class="locked">
 <header class="top no-print">
@@ -52,6 +52,8 @@
         <span class="mic-hint">Dabaye rakho aur bolo · ya ek baar dabao = lock 🔒</span>
       </button>
       <div id="liveText" class="live" aria-live="polite"></div>
+      <div id="askAnswer" class="ask-answer hidden" role="status" aria-live="polite"></div>
+      <p class="fine center ask-hint">Sawaal bhi poochh sakte ho: "aaj kya jaana hai?", "kitne order baaki hain?", "Sharma ka order gaya kya?"</p>
       <label class="btn btn-outline full upload-btn">
         <input id="fileInput" type="file" accept=".m4a,.ogg,.oga,.opus,.mp3,.wav,.webm,.aac,audio/*" hidden>
         ↑ &nbsp;Call recording ya voice note daalo
@@ -410,6 +412,7 @@
   </form>
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/app.js?v=43"></script>
+<div id="voiceState" class="voice-state hidden" role="status" aria-live="polite"></div>
+<script src="/static/app.js?v=47"></script>
 </body>
 </html>

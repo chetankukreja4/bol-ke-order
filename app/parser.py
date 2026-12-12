@@ -20,6 +20,16 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 _UNIT_WORDS = {norm(w): u for u, ws in UNITS.items() for w in ws}
 _ALT_WORDS = {"ya", "or", "yaa", "-", "to", "se"}  # "10 se 12 carton" = 10 or 12: ask
+def _keep_and_names(text):
+    """An item whose name has "and" in it ("Hide and Seek", "Head and Shoulders") is one item, not two:
+    the "and" inside a known name becomes "n" before the order is split at "and" (kirana list, 12 Dec)."""
+    from .catalog import CATALOG
+    names = {a.lower() for it in CATALOG for a in it["aliases"] + [it["name"]] if " and " in a.lower()}
+    for a in sorted(names, key=len, reverse=True):
+        text = re.sub(r"(?i)(?<![a-z])" + re.escape(a) + r"(?![a-z])", a.replace(" and ", " n "), text)
+    return text
+
+
 _SPLIT_RE = re.compile(r"[,;!?\n।]|(?<!\d)\.(?!\d)| aur\b| and | plus | phir | fir | uske baad | sath mein | saath mein | te ")  # "te" = Punjabi "and"
 _BARGAIN = {norm(w) for w in ["rate", "rat", "bhav", "bhaav", "daam", "dam", "price", "discount",
                                "rupay", "rupaye", "rupee", "rs", "percent", "kam", "mehnga",
@@ -635,7 +645,7 @@ def extract_rules(text: str, call: bool = False):
     long_call = call and (len(norm(text).split()) > LONG_CALL or text.count("\n") >= 6)
     party_res, party_phrase = find_party(text)
     party_tokens = set(party_phrase.split()) if party_phrase else set()
-    clauses = _SPLIT_RE.split(f" {text} ")
+    clauses = _SPLIT_RE.split(f" {_keep_and_names(text)} ")
     named = _parties_named(clauses)
     two_parties = len(named) > 1
     if two_parties:  # one order is for one party: ask, never merge them silently

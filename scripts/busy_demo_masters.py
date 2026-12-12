@@ -8,7 +8,8 @@ Masters), then
 and import <out .DAT> into that company (Import Data). The same file then goes into
 the app (Items page: items and parties), so the app's names are the demo company's.
 
-Items and parties are the app's built-in sample ones (catalog.SAMPLE_*), none of them
+Items are the app's starting list (catalog.seed_items(): the 20 samples and the kirana list),
+parties the sample ones (catalog.SAMPLE_PARTIES), none of them
 a real shop's. The company's own settings are copied from its export: Busy refuses
 an import whose settings differ from the company's.
 
@@ -44,8 +45,8 @@ def company() -> str:
 def known():
     """What the demo company's Busy has, in the form the app keeps after a Busy import:
     item names, party names and {item name lower: Busy unit}."""
-    return ([i["name"] for i in catalog.SAMPLE_ITEMS], [p["name"] for p in catalog.SAMPLE_PARTIES],
-            {i["name"].lower(): UNIT[i["unit"]] for i in catalog.SAMPLE_ITEMS})
+    return ([i["name"] for i in catalog.seed_items()], [p["name"] for p in catalog.SAMPLE_PARTIES],
+            {i["name"].lower(): UNIT[i["unit"]] for i in catalog.seed_items()})
 
 
 def build(export: bytes) -> bytes:
@@ -58,7 +59,7 @@ def build(export: bytes) -> bytes:
     items = "".join(
         f"<Item><Name>{escape(i['name'])}</Name><PrintName>{escape(i['name'])}</PrintName>"
         f"<ParentGroup>General</ParentGroup><MainUnit>{UNIT[i['unit']]}</MainUnit></Item>"
-        for i in catalog.SAMPLE_ITEMS)
+        for i in catalog.seed_items())
     accounts = "".join(
         f"<Account><Name>{escape(p['name'])}</Name><PrintName>{escape(p['name'])}</PrintName>"
         f"<ParentGroup>Sundry Debtors</ParentGroup><Address><OF /><CountryName>India</CountryName>"
@@ -66,7 +67,7 @@ def build(export: bytes) -> bytes:
         for p in catalog.SAMPLE_PARTIES)
     summary = "".join(
         f"<MastersDet><MasterType>{t}</MasterType><NoOfMasters>{n}</NoOfMasters></MastersDet>"
-        for t, n in ((ACCOUNT, len(catalog.SAMPLE_PARTIES)), (ITEM, len(catalog.SAMPLE_ITEMS)),
+        for t, n in ((ACCOUNT, len(catalog.SAMPLE_PARTIES)), (ITEM, len(catalog.seed_items())),
                      (UNIT_MASTER, len(NEW_UNITS))))
     xml = (f'<?xml version="1.0" encoding="iso8859-1"?><BusyData FinYear="01-04-2026">'
            f"<Accounts>{accounts}</Accounts><Items>{items}</Items><Units>{units}</Units>"
@@ -77,4 +78,4 @@ def build(export: bytes) -> bytes:
 if __name__ == "__main__":
     src, out = sys.argv[1:3]
     Path(out).write_bytes(build(Path(src).read_bytes()))
-    print(f"{out}: {len(catalog.SAMPLE_PARTIES)} parties, {len(catalog.SAMPLE_ITEMS)} items, {len(NEW_UNITS)} units")
+    print(f"{out}: {len(catalog.SAMPLE_PARTIES)} parties, {len(catalog.seed_items())} items, {len(NEW_UNITS)} units")

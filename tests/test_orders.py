@@ -57,8 +57,10 @@ def test_two_quantities_asks():
 def test_unknown_item_never_guessed():
     d = build_draft("ABC ko 4 carton xylo kal")
     ln = d["lines"][0]
-    assert ln["item"] is None and len(ln["options"]) == 3 and ln["uncertain"]
-    assert d["question"]["text"].startswith("Pakka nahi hoon")
+    assert ln["item"] is None and ln["uncertain"] and not d["ready"]
+    # nothing close: no far names offered (live test 12 Dec), the name again or the line's buttons
+    assert d["question"]["options"] == [] and "list mein nahi mila" in d["question"]["text"]
+    assert "xylo" in d["question"]["text"]
 
 
 def test_similar_party_names_ask():
@@ -179,7 +181,7 @@ def test_items_page_add_edit_delete_changes_matching():
 def test_items_validation():
     bad = [{"code": "", "name": "A", "unit": "carton"}, {"code": "ABCDEFGHIJKLM", "name": "A", "unit": "carton"},
            {"code": "Z1", "name": " ", "unit": "carton"}, {"code": "Z1", "name": "A", "unit": "tonne"},
-           {"code": "Z1", "name": "A", "unit": "carton", "group": "shampoo"}]
+           {"code": "Z1", "name": "A", "unit": "carton", "group": "pipes"}]
     for b in bad:
         assert client.post("/api/items", json=b).status_code == 400, b
     assert client.put("/api/items/NOPE", json={"code": "N1", "name": "A", "unit": "carton"}).status_code == 404

@@ -57,6 +57,10 @@ Dispatch tab → mic:
 
 "ABC ka maal gaya" bologe to app poochhega kaunsa order, kyunki demo mein ABC ka ek purana order bhi khula hai. Ye bhi theek hai: "dekhiye, yahan bhi guess nahi."
 
+Home par order wala mic → **"Aaj kitne order baaki hain?"** → app bol ke batata hai kitne aur kis party ke. Phir **"Jain brothers ka order gaya kya?"** → gaya / thoda gaya / abhi nahi, maal ke saath. "Seth ji ko screen dekhne ki zaroorat nahi, poochh lo." (12 Dec raat ka feature; Busy wale hisse se pehle 20 second.)
+
+Mentor apne items bole (Clinic Plus, Red Label, Haldiram Bhujia, doodh): catalog mein 208 kirana items hain. "Doodh" jaise shabd par app brand poochhega. Busy/Tally ke hisse mein wahi items bolo jo demo company mein hain (Busy/Tally mein kirana masters import karne ke baad sab chalenge; `docs/finale-plan.md` section 3).
+
 ## 4. Seedha Busy mein bill (90 sec): sabse bada point
 
 > "Ab wo kaam jo dukaan ka sabse zyada time khaata hai: Busy mein dobara type karna."

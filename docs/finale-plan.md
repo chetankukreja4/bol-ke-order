@@ -41,6 +41,9 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 ### Aaj raat (12 Dec)
 0. **Code (ho gaya, section 7):** popup wala auto-mic bug, anjaan item par random naam, bada kirana catalog (208 items), awaaz se sawaal-jawab, "bol rahi hai / ab boliye" patti, mic level bar, reload ke baad order wapas. Branch par hai; PR/deploy owner ke kehne par.
 0. **Demo companies mein naye items:** Tally (BKO Demo Traders) mein 12 Dec raat ko import ho gaye: 208 stock items (Import → Masters, "Ignore Duplicates"). Busy (BKO Demo Traders, COMP0002) mein bhi ho gaye: `bko-demo-masters-kirana.DAT` → Data Export/Import (XML) → Import Data; purane masters nahi badle; Item list "1 / 208". Ab demo mein naye items ke bill bhi Busy/Tally mein jaayenge. (Busy 21 us raat pehle khud band ho rahi thi; owner ke kholne par chali. Demo se pehle ek baar khol ke dekh lena.)
+   - **Naye items ka bill Busy mein import karke dekha (12 Dec):** "Gupta Kirana ko 2 carton Red Label, 3 carton Lays aur 1 carton Hide and Seek" → Busy bill 1/2026-27 (01-04-2026), teeno item aur maatra sahi. Screenshot: `Downloads\bko-demo\busy-kirana-bill-imported.jpg`.
+   - **Dhyaan:** Busy import ke "Voucher Details to be Updated" mein **"Add New Voucher" par tick** lagao. Bina tick ke Busy "imported Successfully" bolti hai, par bill nahi judta.
+   - Ye test bill ab demo company mein pada hai. Demo se pehle Busy → Transactions → Sales → Modify (date 01-04-2026) se hata dena, warna demo ka bill 2 number ka banega.
 1. **Sarvam ka balance check karna.** Credits khatam hue to ritu ki awaaz aur server STT dono band. Reliability ke liye sabse zaroori. (Aapke live test mein 12 Dec ko credits chal rahe the; kal subah phir dekh lena.)
 2. **Asli phone par echo test:** speaker par order, app apni awaaz se "Haan pakka" save na kare. Lock 🔒 button aur dispatch Undo bhi ek baar.
 3. **`demo.cmd` se poori rehearsal**, `docs/demo-script.md` shuru se ant tak, Busy aur Tally import ke saath.

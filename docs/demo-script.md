@@ -57,9 +57,9 @@ Dispatch tab → mic:
 
 "ABC ka maal gaya" bologe to app poochhega kaunsa order, kyunki demo mein ABC ka ek purana order bhi khula hai. Ye bhi theek hai: "dekhiye, yahan bhi guess nahi."
 
-Home par order wala mic → **"Aaj kitne order baaki hain?"** → app bol ke batata hai kitne aur kis party ke. Phir **"Jain brothers ka order gaya kya?"** → gaya / thoda gaya / abhi nahi, maal ke saath. "Seth ji ko screen dekhne ki zaroorat nahi, poochh lo." (12 Dec raat ka feature; Busy wale hisse se pehle 20 second.)
+Home par order wala mic (ya Home ka chip 🗣) → **"Aaj kitne order baaki hain?"** → app bol ke batata hai kitne aur kis party ke (fresh `demo.cmd` mein: "Aaj bhejne wala koi order baaki nahi. Aage ke 5 order baaki hain: ..."). Phir **"Jain brothers ka order gaya kya?"** → gaya / thoda gaya / abhi nahi, maal ke saath. "Seth ji ko screen dekhne ki zaroorat nahi, poochh lo." (12 Dec raat ka feature; Busy wale hisse se pehle 20 second.)
 
-Mentor apne items bole (Clinic Plus, Red Label, Haldiram Bhujia, doodh): catalog mein 208 kirana items hain. "Doodh" jaise shabd par app brand poochhega. Busy/Tally ke hisse mein wahi items bolo jo demo company mein hain (Busy/Tally mein kirana masters import karne ke baad sab chalenge; `docs/finale-plan.md` section 3).
+Mentor apne items bole (Clinic Plus, Red Label, Haldiram Bhujia, doodh): catalog mein 208 kirana items hain. "Doodh" jaise shabd par app brand poochhega; list ke bahar ka naam ("Rooh Afza") bola to "list mein nahi mila" aur "Naya item banao", koi bekaar naam nahi. Busy/Tally ke hisse mein wahi items bolo jo demo company mein hain (Busy/Tally mein kirana masters import karne ke baad sab chalenge; `docs/finale-plan.md` section 3).
 
 ## 4. Seedha Busy mein bill (90 sec): sabse bada point
 
@@ -73,13 +73,13 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 
 (Time ho to: Display → Sales register / Day Book mein naye bill dikhao.)
 
-**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy aur Tally ka hisaab alag hai: Busy file lene ke baad bhi Tally box mein wahi orders aate hain. "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye hai, usse bill nahi banta.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Demo company ke test bill 1-2 pehle hata do.)
+**Tally wali dukaan ho to (30 sec, chahein to):** Orders → **⬇ Aaj ke Tally bills** → download. (Busy aur Tally ka hisaab alag hai: Busy file lene ke baad bhi Tally box mein wahi orders aate hain. "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye hai, usse bill nahi banta.) → TallyPrime (BKO Demo Traders) → Import → Transactions → XML → file → *"Import completed successfully"* → Day Book mein bill, rate Tally ke item ke selling price se. "Busy ho ya Tally, dono mein seedha bill." (Tally ko apne aap dobara mat kholna; Tally pehle se khula rakho. Busy aur Tally dono demo companies mein 12 Dec raat 0 bill hain.)
 
 ## 5. Business (45 sec)
 
 - **Kaun dega paisa:** dukaan ka maalik. Interview wale wholesaler ne lagbhag **₹2,000 saal** bola aur apni dukaan mein test ke liye haan kaha.
-- **Kharcha:** ek hi paid cheez, Sarvam speech-to-text, lagbhag ₹30 ghante ki awaaz; 20 second ka order ≈ **17 paise**. Hindi awaaz (Piper) free aur offline. Sarvam band ho to browser ki free speech recognition; type/paste hamesha.
-- **Kahan tak:** Busy India mein 6 lakh+ businesses use karte hain (Busy ka apna figure); hum Busy ki file mein seedha bill dete hain, to wahi raasta. Pehle 3 dukaanein pilot.
+- **Kharcha:** paid sirf Sarvam: sunna (lagbhag ₹30 ghante ki awaaz; 20 second ka order ≈ **17 paise**) aur "ritu" awaaz mein bolna (≈ ₹3 per 1,000 akshar; fixed lines ek baar bana kar dobara chalti hain). Sarvam band ho to browser ki free speech recognition aur Piper ki free Hindi awaaz; type/paste hamesha.
+- **Kahan tak:** Busy India mein 6 lakh+ businesses use karte hain (Busy ka apna figure); hum Busy aur Tally dono ki file mein seedha bill dete hain. Pehle 3 dukaanein pilot.
 - **Pilot numbers:** _[shop din ho gaya ho to Pilot tab → 🖨 One-page report se asli numbers: kitne order, kitne pehli baar sahi, kitna time. Nahi hua to seedha bolo: "agla kadam ek poora din asli dukaan mein; tab tak ye numbers nahi bolenge."]_
 
 ## 6. Band (15 sec)
@@ -91,7 +91,7 @@ Busy (BKO Demo Traders) → Administration → Data Export Import → Data Expor
 - **Shor mein?** Hold-to-talk, read-back har line ka; samajh na aaye to "Awaaz saaf nahi aayi, dobara bolein". Phone mic shor mein abhi poora test nahi hua — sach bolo.
 - **LLM kyun nahi?** Order ka raasta plain code: testable, har baar same. 695 automated tests har change pe chalte hain.
 - **Call recording?** Upload ho sakti hai (WhatsApp voice note, call); customer ki consent zaroori, app yaad dilata hai.
-- **Busy ke alawa?** Excel template se list, CSV export; Busy pehla kyunki pilot dukaan Busy pe hai.
+- **Busy ke alawa?** TallyPrime bhi: "⬇ Aaj ke Tally bills" se seedha sales voucher (rate Tally ke selling price se). List Excel template se bhi; "⬇ Aaj ki sheet (Excel)" sirf dekhne ke liye. Busy pehla kyunki pilot dukaan Busy pe hai.
 - **Data kahan?** Dukaan ke apne server/laptop pe SQLite; PIN ke peeche; backup/restore Pilot tab se.
 - **Rate kyun nahi?** Pilot dukaan ke bills mein rate aur discount har bill pe alag the (item master se ek bhi match nahi hua), isliye app rate nahi bharta.
 

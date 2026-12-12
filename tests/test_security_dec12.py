@@ -142,3 +142,16 @@ def test_zip_bomb_excel_refused():  # L-03
         assert False, "should refuse"
     except ImportProblem as e:
         assert "bahut badi" in str(e)
+
+
+def test_session_check_is_open_and_says_if_the_pin_is_needed(monkeypatch):
+    # the page asks this first, so a locked app makes no 401 in the console (live report, 12 Dec)
+    monkeypatch.delenv("BKO_PIN", raising=False)
+    assert TestClient(app).get("/api/session").json() == {"pin": False, "ok": True}
+    monkeypatch.setenv("BKO_PIN", "4821")
+    main.reset_login_limits()
+    fresh = TestClient(app)
+    r = fresh.get("/api/session")
+    assert r.status_code == 200 and r.json() == {"pin": True, "ok": False}
+    assert fresh.get("/api/config").status_code == 401  # everything else stays locked
+    assert _pin_client(monkeypatch).get("/api/session").json() == {"pin": True, "ok": True}

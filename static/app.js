@@ -1585,6 +1585,10 @@ function toggleMic() {
 
 async function init() {
   initTheme();
+  try { // a shop PIN is asked first, so the page makes no call the server must refuse
+    const s = await (await fetch('/api/session')).json();
+    if (s.pin && !s.ok) await askPin();
+  } catch (_) {}
   try { state.cfg = await api('/api/config'); } catch (_) { state.cfg = { test_phrases: [] }; }
   document.body.classList.remove('locked'); // the page starts hidden until the PIN (if any) is in (BUG-15)
   // 🔒: lock this phone again (QA report 4, bug 6). Only when the shop has a PIN.

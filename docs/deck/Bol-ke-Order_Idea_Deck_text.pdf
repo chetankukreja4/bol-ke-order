@@ -22,7 +22,7 @@ BT /F1 11 Tf 56 733 Td (as a bill.) Tj ET
 BT /F1 11 Tf 56 718 Td (Staff speak the order in Hinglish. The app reads it back, asks only what is unclear, and) Tj ET
 BT /F1 11 Tf 56 703 Td (saves only after "haan, pakka".) Tj ET
 BT /F1 11 Tf 56 688 Td (Team: Chetan Kukreja, Yashasvi Bakshi.) Tj ET
-BT /F1 11 Tf 56 673 Td (Live: deltaxtool.online Code: github.com/chetankukreja4/bol-ke-order 702 automated tests -) Tj ET
+BT /F1 11 Tf 56 673 Td (Live: deltaxtool.online Code: github.com/chetankukreja4/bol-ke-order 707 automated tests -) Tj ET
 BT /F1 11 Tf 56 658 Td (no LLM in the order path) Tj ET
 BT /F1 11 Tf 56 643 Td (Bol-ke-Order - Finale deck 13 Dec 2026) Tj ET
 BT /F2 10 Tf 56 610 Td (Slide 2) Tj ET
@@ -179,7 +179,7 @@ BT /F1 11 Tf 66 755 Td (Excel sheet.) Tj ET
 BT /F1 11 Tf 56 740 Td (- Orders confirmed offline wait on the phone and are saved later, once. PIN login, lock) Tj ET
 BT /F1 11 Tf 66 725 Td (button.) Tj ET
 BT /F1 11 Tf 56 710 Td (- Live on our own server over HTTPS; also starts with one command \(docker compose up) Tj ET
-BT /F1 11 Tf 66 695 Td (--build\) and no keys. 702 automated tests run on every change.) Tj ET
+BT /F1 11 Tf 66 695 Td (--build\) and no keys. 707 automated tests run on every change.) Tj ET
 BT /F2 12 Tf 56 676 Td (Tested with real shop data) Tj ET
 BT /F1 11 Tf 56 660 Td (- A real wholesaler's Busy item lists: 231 pipe fittings, 90 pumps, and 210 Prakash, Vectus) Tj ET
 BT /F1 11 Tf 66 645 Td (and Plasto pipe and tank items, imported with nothing skipped.) Tj ET

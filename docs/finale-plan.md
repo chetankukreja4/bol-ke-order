@@ -19,7 +19,7 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 
 | Criteria | Weight | Hamare paas | Dikhana kaise hai |
 |---|---|---|---|
-| **Build depth**: APIs ke aage ka logic, data, fallbacks | **50%** | Apna rule parser (koi LLM nahi), "andaaza nahi, sawaal" niyam, item ke unit ka check, Busy aur Tally bill files, partial dispatch aur Undo, offline queue, Sarvam → phone ka recogniser → typing fallback, 702 tests | 60 second ka "under the hood": galat suna to sawaal, "nahi, aath carton" correction, Busy file import. Mentor puchhe to tests aur fallback dikhao |
+| **Build depth**: APIs ke aage ka logic, data, fallbacks | **50%** | Apna rule parser (koi LLM nahi), "andaaza nahi, sawaal" niyam, item ke unit ka check, Busy aur Tally bill files, partial dispatch aur Undo, offline queue, Sarvam → phone ka recogniser → typing fallback, 707 tests | 60 second ka "under the hood": galat suna to sawaal, "nahi, aath carton" correction, Busy file import. Mentor puchhe to tests aur fallback dikhao |
 | **Live reliability**: mentors khud, bina script ke | 20% | 4 QA rounds ke saare bug theek, echo guard | Sabse bada khatra: catalog chhota hai. Mentor ko practice order ka tick lagakar do, aur bina PIN wala laptop demo do |
 | **Voice-first flow** | 15% | Order, sawaal, correction, pakka, dispatch, repeat: sab awaaz se | Mentor ko mic pakdao, typing nahi |
 | **User fit for voice** | 15% | Wholesaler phone par order leta hai, haath bhare hote hain, Hinglish bolta hai, staff ko typing nahi aati | Dukaan ki ek asli kahani, aur pilot ke numbers agar mile |

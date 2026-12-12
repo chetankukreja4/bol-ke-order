@@ -318,7 +318,7 @@ Not checked yet:
 
 | Commit | What changed |
 |---|---|
-| branch `fix/round4-qa-dec13` | Round 4 QA: Poochho says stock / rate / udhaar are in Busy or Tally, answers top items and today's bill files, HELP for other questions, party chips + short answer; jodo stop word; stale heard answer cleared; 320 px filters + ARIA; deck Slide 7 clip. 707 tests |
+| branch `fix/round4-qa-dec13` | Round 4 QA: Poochho says stock / rate / udhaar are in Busy or Tally, answers top items and today's bill files, HELP for other questions, party chips + short answer; jodo stop word; stale heard answer cleared; 320 px filters + ARIA; deck Slide 7 clip; test count 707 in deck, README, demo script, finale plan (both deck PDFs rebuilt). 707 tests |
 | branch `fix/pin-console-401` | Open `GET /api/session`; the page asks it before anything else, so a PIN-locked app makes no 401; hidden username field in the PIN form; second rehearsal with Busy and Tally imports. 702 tests |
 | branch `feat/voice-partial-dispatch` | Action Plan v2 rest: part of an order by voice (`dispatch_parts`, `qtys` in `/api/dispatch/parse`), footer "Under the hood", 375px check; docs 701 tests; deck PDFs rebuilt |
 | branch `fix/final-audit-v3` | Master Audit v3: slide 3 example, "aaj" pending names later orders, off-list words suggest nothing unrelated (`_sounds_like`), Poochho chips, phone voice pill at the bottom, dialog checkbox gap; test counts in docs; deck PDFs rebuilt; links checked. 695 tests |

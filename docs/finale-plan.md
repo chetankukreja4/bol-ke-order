@@ -40,7 +40,7 @@ Scaler ki finale mail ("WELCOME TO THE FINALE!", 12 Dec) aur uske baad ki baat-c
 
 ### Aaj raat (12 Dec)
 0. **Code (ho gaya, section 7):** popup wala auto-mic bug, anjaan item par random naam, bada kirana catalog (208 items), awaaz se sawaal-jawab, "bol rahi hai / ab boliye" patti, mic level bar, reload ke baad order wapas. Branch par hai; PR/deploy owner ke kehne par.
-0. **Busy aur Tally demo companies mein naye items daalna:** `Downloads\bko-demo\bko-demo-masters-kirana.DAT` (Busy: Import Data → Masters) aur `Downloads\bko-demo\tally\bko-tally-masters-kirana.xml` (Tally: Import → Masters). Iske bina naye items (Red Label, Lay's…) ke bills Busy/Tally import mein ruk jayenge; demo ke Busy wale hisse mein tab tak sirf purane 20 items bolo.
+0. **Demo companies mein naye items:** Tally (BKO Demo Traders) mein 12 Dec raat ko import ho gaye: 208 stock items (Import → Masters, "Ignore Duplicates"). **Busy abhi baaki:** `Downloads\bko-demo\bko-demo-masters-kirana.DAT` ko Busy (BKO Demo Traders) → Data Export/Import (XML) → Import Data → Masters se daalna. Busy 21 us raat khulte hi apne-aap band ho rahi thi. Jab tak ye nahi hota, demo ke Busy wale hisse mein sirf purane 20 items bolo.
 1. **Sarvam ka balance check karna.** Credits khatam hue to ritu ki awaaz aur server STT dono band. Reliability ke liye sabse zaroori. (Aapke live test mein 12 Dec ko credits chal rahe the; kal subah phir dekh lena.)
 2. **Asli phone par echo test:** speaker par order, app apni awaaz se "Haan pakka" save na kare. Lock 🔒 button aur dispatch Undo bhi ek baar.
 3. **`demo.cmd` se poori rehearsal**, `docs/demo-script.md` shuru se ant tak, Busy aur Tally import ke saath.

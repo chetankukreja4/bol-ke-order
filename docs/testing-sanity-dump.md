@@ -103,7 +103,7 @@ Branch `fix/finale-checks-dec12` (same as the checks above). From the owner's "F
 | An old database of the 20 samples (the scratch DB, like live) | got the list once, sample items joined their groups; a shop's own list is not touched | T, B |
 | "Hide and Seek", "Head and Shoulders", "Glow and Lovely" split at "and" into two lines | **fixed**: "and" inside a known name is kept | T |
 | Demo chips and `demo.cmd` orders on the big list | all need no question (brand words added: Aashirvaad atta, basmati chawal, Amul ghee, Tata chai) | T |
-| Busy / Tally bills of new items after `demo.cmd` setup | billed (Red Label, Lay's, Hide & Seek); new master files for the demo companies made in Downloads (not imported yet) | T |
+| Busy / Tally bills of new items after `demo.cmd` setup | billed (Red Label, Lay's, Hide & Seek); master files made in Downloads; imported into the Tally demo company (208 stock items, checked over Tally's port 9000); Busy not yet (Busy 21 closed itself on start that night) | T |
 | Bol-ke-Poochho: pending, a party's order (gone / part / waiting), loading today / kal, orders today, two Sharmas, Devanagari; an order with a quantity never taken for a question | pass; answer shown on the order page and spoken | T, B |
 | "App bol rahi hai" / "Ab boliye" strip; mic level bar | pass; the strip first stayed stuck after a box stopped the voice: **fixed** (cleared in `stopSpeaking`); moved into the top bar (it covered the tabs) | B (desktop, 375px) |
 | Draft on "Order check karo" after a reload (QA report 4, bug 10) | restored with a toast; not after save | B |
